@@ -1,13 +1,13 @@
 {
   "name": "protop",
   "productName": "Protop",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Estudio de animación cuadro a cuadro: dibuja, dale tiempo y mira tus dibujos moverse.",
   "main": "desktop/main.js",
   "author": { "name": "Mayckol Mori · Arquizo", "email": "mayckol@arquizo.com" },
   "license": "UNLICENSED",
   "private": true,
-  "protop": { "minShell": "1.0.0", "notes": "Botón Actualizar siempre visible arriba, en Proyectos y en el editor." },
+  "protop": { "minShell": "1.0.0", "notes": "Ahora entras con tu cuenta RAIKI: el mismo correo y contraseña de ArkiPro y Kivo." },
   "scripts": {
     "start": "electron .",
     "version-js": "node scripts/version.js",

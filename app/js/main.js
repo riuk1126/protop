@@ -25,63 +25,47 @@ async function boot() {
   bindFileInputs(); bindStatic(); paintUpd(false);
   user = auth.current();
   if (showSplash) { const wait = 2900 - (performance.now() - t0); if (wait > 0) await sleep(wait); sp.classList.add('out'); setTimeout(() => sp.remove(), 500); }
-  if (user) goHome(); else showLogin();
+  if (user) { goHome(); verifyAccount(); } else showLogin();
   plat.appReady();
   plat.desktop?.onOpenFile?.((f) => { if (user) openFile(new File([f.data], f.name)); else toast('Inicia sesión para abrir el proyecto'); });
   if (S.autoUpdate) setTimeout(() => checkUpdates(false), 4000);
   setInterval(() => checkUpdates(false), 30 * 60 * 1000);
+  setInterval(() => { if (user) verifyAccount(); }, 6 * 60 * 60 * 1000);
 }
 
-/* ============ inicio de sesión ============ */
-let creating = false;
-function showLogin() {
+/* ============ inicio de sesión (cuenta RAIKI, la misma de ArkiPro) ============ */
+function showLogin(msg) {
   show('login'); $('lgLogo').innerHTML = logoSVG();
   const recent = auth.accounts().slice(0, 3);
   $('lgRecent').innerHTML = recent.map((a) => `<button type="button" data-e="${esc(a.email)}"><b>${esc((a.name || a.email)[0].toUpperCase())}</b>${esc(a.email)}</button>`).join('');
-  $('lgRecent').onclick = (e) => { const b = e.target.closest('[data-e]'); if (b) { setMode(false); $('lgEmail').value = b.dataset.e; $('lgPass').focus(); } };
-  setMode(!recent.length);
-  setTimeout(() => (recent.length ? $('lgPass') : $('lgEmail')).focus(), 300);
-  if (recent.length) $('lgEmail').value = recent[0].email;
-}
-function setMode(create) {
-  creating = create; $('lgErr').textContent = '';
-  $('lgTitle').textContent = create ? 'Crea tu cuenta' : 'Inicia sesión';
-  $('lgSub').textContent = create ? 'Usa tu correo (por ejemplo el de Arquizo) y una contraseña para este equipo.' : 'Entra con tu correo, por ejemplo el de Arquizo.';
-  $('lgNameF').classList.toggle('hide', !create); $('lgPass2F').classList.toggle('hide', !create);
-  $('lgGo').textContent = create ? 'Crear cuenta y entrar' : 'Entrar';
-  $('lgSwitch').textContent = create ? 'Ya tengo cuenta en este equipo' : 'Crear una cuenta en este equipo';
-  $('lgPass').autocomplete = create ? 'new-password' : 'current-password';
+  $('lgRecent').onclick = (e) => { const b = e.target.closest('[data-e]'); if (b) { $('lgEmail').value = b.dataset.e; $('lgPass').focus(); } };
+  if (recent.length && !$('lgEmail').value) $('lgEmail').value = recent[0].email;
+  $('lgErr').textContent = msg || '';
+  setTimeout(() => ($('lgEmail').value ? $('lgPass') : $('lgEmail')).focus(), 300);
 }
 async function submitLogin(e) {
   e.preventDefault(); const err = $('lgErr'); err.textContent = '';
   const email = $('lgEmail').value, pass = $('lgPass').value;
-  if (!auth.validEmail(email)) { err.textContent = 'Escribe un correo válido, por ejemplo tu@arquizo.com'; return; }
-  if (pass.length < 4) { err.textContent = 'La contraseña debe tener al menos 4 caracteres'; return; }
-  $('lgGo').disabled = true;
+  if (!auth.validEmail(email)) { err.textContent = 'Revisa que el correo esté bien escrito, por ejemplo tu@arquizo.com'; return; }
+  if (!pass) { err.textContent = 'Escribe tu contraseña.'; $('lgPass').focus(); return; }
+  const go = $('lgGo'); go.disabled = true; go.textContent = 'Entrando…';
   try {
-    if (creating) {
-      if (pass !== $('lgPass2').value) throw new Error('Las contraseñas no coinciden');
-      user = await auth.createAccount(email, $('lgName').value.trim(), pass);
-    } else {
-      if (!auth.accountExists(email)) { setMode(true); $('lgEmail').value = email; err.textContent = 'Ese correo todavía no tiene cuenta en este equipo. Créala aquí.'; $('lgGo').disabled = false; return; }
-      user = await auth.login(email, pass, $('lgRemember').checked);
-    }
-    $('lgPass').value = ''; $('lgPass2').value = '';
-    document.querySelector('.lg-form form').animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-16px)' }], { duration: 260, fill: 'forwards' });
-    await sleep(240); document.querySelector('.lg-form form').getAnimations().forEach((a) => a.cancel());
+    user = await auth.login(email, pass, $('lgRemember').checked);
+    $('lgPass').value = '';
+    const f = document.querySelector('.lg-form form');
+    await f.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-16px)' }], { duration: 260, fill: 'forwards' }).finished;
+    f.getAnimations().forEach((a) => a.cancel());
     goHome();
-  } catch (x) { err.textContent = x.message; document.querySelector('.lg-form form').animate([{ transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'none' }], { duration: 260 }); }
-  $('lgGo').disabled = false;
+  } catch (x) { err.textContent = auth.explain(x); document.querySelector('.lg-form form').animate([{ transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'none' }], { duration: 260 }); }
+  go.disabled = false; go.textContent = 'Entrar';
 }
 function forgot() {
-  const b = modal(`<h2>Olvidé mi contraseña</h2><p>Tu cuenta vive solo en este equipo, así que no hay correo de recuperación. Puedes ponerle una contraseña nueva; tus proyectos se quedan igual.</p>
-    <label class="fld">Correo<input id="fgE" type="email" value="${esc($('lgEmail').value)}"></label>
-    <label class="fld">Contraseña nueva<input id="fgP" type="password" autocomplete="new-password"></label>
-    <p class="err" id="fgErr"></p><div class="mbtns"><button data-close>Cancelar</button><button class="primary" id="fgOk">Cambiar contraseña</button></div>`);
-  b.querySelector('#fgOk').onclick = async () => {
-    const p = $('fgP').value; if (p.length < 4) { $('fgErr').textContent = 'Mínimo 4 caracteres'; return; }
-    try { await auth.resetPassword($('fgE').value, p); closeModal(); toast('Contraseña cambiada. Ya puedes entrar.'); $('lgEmail').value = $('fgE').value; setMode(false); } catch (e) { $('fgErr').textContent = e.message; }
-  };
+  modal(`<h2>Olvidé mi contraseña</h2><p>Protop usa tu cuenta RAIKI, la misma de ArkiPro y Kivo. Para tener una contraseña nueva, genérala desde el panel RAIKI (en la ficha de la cuenta) o pídesela a quien administra tu cuenta. Con esa misma entras aquí.</p><div class="mbtns"><button class="primary" data-close>Entendido</button></div>`);
+}
+// Con internet, confirma que la cuenta sigue activa; si se cerró (contraseña cambiada o cuenta suspendida), pide entrar
+async function verifyAccount() {
+  const r = await auth.verify();
+  if (r === 'closed') { if (!$('editor').classList.contains('hide')) await closeEditor(); user = null; showLogin('Tu sesión se cerró. Vuelve a entrar con tu cuenta RAIKI.'); }
 }
 
 /* ============ proyectos ============ */
@@ -160,7 +144,7 @@ function settings() {
     <h3>Apariencia</h3>
     <label class="chk"><input type="checkbox" id="stDark"> Tema oscuro</label>
     <label class="chk" style="margin-top:8px"><input type="checkbox" id="stLefty"> Soy zurdo (herramientas a la derecha)</label>
-    <h3>Cuenta</h3>
+    <h3>Cuenta RAIKI</h3>
     <p style="margin:0 0 10px">${esc(user?.name || '')} · ${esc(user?.email || '')}</p>
     <div class="row"><button id="stName">${ico('user')}Cambiar nombre</button><button id="stPass">${ico('lock')}Cambiar contraseña</button><button id="stOut">${ico('logout')}Cerrar sesión</button></div>
     <h3>Actualizaciones</h3>
@@ -177,10 +161,10 @@ function settings() {
   bind('stLefty', (t) => { S.lefty = t.checked; const r = $('rail'); r.style.order = S.lefty ? 2 : 0; });
   $('stName').onclick = () => promptBox('Tu nombre', 'Nombre', user.name, (v) => { auth.rename(user.email, v); user.name = v; toast('Nombre cambiado'); });
   $('stPass').onclick = () => {
-    const m = modal(`<h2>Cambiar contraseña</h2><label class="fld">Contraseña actual<input id="cpO" type="password"></label><label class="fld">Contraseña nueva<input id="cpN" type="password" autocomplete="new-password"></label><p class="err" id="cpE"></p><div class="mbtns"><button data-close>Cancelar</button><button class="primary" id="cpOk">Cambiar</button></div>`);
-    m.querySelector('#cpOk').onclick = async () => { if ($('cpN').value.length < 4) { $('cpE').textContent = 'Mínimo 4 caracteres'; return; } try { await auth.changePassword(user.email, $('cpO').value, $('cpN').value); closeModal(); toast('Contraseña cambiada'); } catch (e) { $('cpE').textContent = e.message; } };
+    const m = modal(`<h2>Cambiar contraseña</h2><p>Cambia la contraseña de tu cuenta RAIKI: también cambia para ArkiPro y Kivo.</p><label class="fld">Contraseña nueva (mínimo ${auth.MIN_CLAVE} caracteres)<input id="cpN" type="password" autocomplete="new-password"></label><label class="fld">Repítela<input id="cpN2" type="password" autocomplete="new-password"></label><p class="err" id="cpE"></p><div class="mbtns"><button data-close>Cancelar</button><button class="primary" id="cpOk">Cambiar</button></div>`);
+    m.querySelector('#cpOk').onclick = async () => { if ($('cpN').value !== $('cpN2').value) { $('cpE').textContent = 'Las contraseñas no coinciden'; return; } try { await auth.changePassword(user.email, $('cpN').value); closeModal(); toast('Contraseña cambiada'); } catch (e) { $('cpE').textContent = auth.explain(e); } };
   };
-  $('stOut').onclick = async () => { closeModal(); if (!$('editor').classList.contains('hide')) await closeEditor(); auth.logout(); user = null; showLogin(); };
+  $('stOut').onclick = async () => { closeModal(); if (!$('editor').classList.contains('hide')) await closeEditor(); await auth.logout(); user = null; showLogin(); };
   $('stUpd').onclick = () => { closeModal(); checkUpdates(true); };
 }
 function help() {
@@ -239,7 +223,7 @@ function updateBox() {
 /* ============ eventos fijos ============ */
 function bindStatic() {
   $('lgForm').addEventListener('submit', submitLogin);
-  $('lgSwitch').onclick = () => setMode(!creating); $('lgForgot').onclick = forgot;
+  $('lgForgot').onclick = forgot;
   $('hNew').innerHTML = ico('plus') + 'Nuevo proyecto'; $('hNew').onclick = newProject;
   $('hOpenFile').innerHTML = ico('import') + 'Abrir proyecto .protop'; $('hOpenFile').onclick = () => $('fProj').click();
   $('fProj').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; openFile(f); };
@@ -247,7 +231,7 @@ function bindStatic() {
   $('hTheme').onclick = toggleTheme;
   $('hAcct').onclick = (e) => menu(e.currentTarget, [
     { icon: 'gear', label: 'Ajustes', run: settings }, { icon: 'help', label: 'Ayuda', run: help },
-    { icon: 'logout', label: 'Cerrar sesión', run: () => { auth.logout(); user = null; showLogin(); } },
+    { icon: 'logout', label: 'Cerrar sesión', run: async () => { await auth.logout(); user = null; showLogin(); } },
   ]);
   $('hSearch').oninput = () => renderProjects();
   $('pgrid').onclick = (e) => {
