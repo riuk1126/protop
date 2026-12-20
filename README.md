@@ -20,7 +20,7 @@ Los dos caminos llegan a la PC y a la tablet al mismo tiempo:
    El flujo «Publicar actualización» publica el paquete en GitHub Pages y las apps instaladas muestran el botón
    «Actualización 1.0.1» arriba a la derecha. Se instala desde adentro.
 2. **Instaladores nuevos** (solo si cambia `desktop/` o `movil/`): sube también `protop.minShell` en `package.json`
-   y crea la etiqueta `v1.0.1`. Se arman de nuevo el .exe, .dmg, AppImage, .deb y el APK.
+   y sube el cambio con `[instaladores]` en el mensaje (o crea la etiqueta `v1.0.1`). Con `[apk]` solo se rearma el APK. Se arman de nuevo el .exe, .dmg, AppImage, .deb y el APK.
 
 La firma del APK está en el secreto `ANDROID_KEYSTORE` del repositorio (no se guarda en el código).
 Usa siempre la misma firma: si cambia, Android obliga a desinstalar y se pierden los proyectos de la tablet.
