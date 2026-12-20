@@ -292,10 +292,10 @@ body.simple .sbar button.on{background:color-mix(in srgb,var(--blue) 28%,var(--p
 body.simple .sbar .logo-btn .plogo{width:30px;height:30px}
 body.simple .sbarL{left:10px;top:10px;align-items:center}
 body.simple .sbarR{right:10px;top:10px;flex-direction:column}
-body.simple .stagebar{top:auto;bottom:10px}
+body.simple .stagebar{top:10px}
 body.simple .rail{width:auto;padding:8px 5px;gap:3px}
 body.simple .rail button{width:48px;min-height:46px}
-body.simple .rail button span{display:none}
+body.simple .rail button span{white-space:normal;line-height:1.05;text-align:center;display:none}
 body.simple .rail [data-tool=pan],body.simple .rail [data-tool=zoom],body.simple #rBlank,body.simple .rail hr{display:none}
 .rail-extra input[type=range]{height:100px}
 body.simple .rail-extra{display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0}
@@ -313,3 +313,18 @@ body.simple .card .hold button{min-height:28px;width:28px;font-size:16px}
 body.simple .addcard{width:76px;font-size:11px}
 body.simple .vp-tag{display:none}
 body.simple.focus .sbar,body.simple.focus .stagebar{display:none}
+
+/* pestañas: herramientas según la etapa */
+.only-vec{display:none!important}
+body[data-stage=linea] .rail .only-vec{display:flex!important}
+body[data-stage=boceto] .rail [data-tool=fill],body[data-stage=boceto] .rail [data-tool=lassofill],
+body[data-stage=linea] .rail [data-tool=fill],body[data-stage=linea] .rail [data-tool=lassofill]{display:none}
+.stagebar .st[data-st=linea].on{background:#4342FF}
+/* barras: que nada se aplaste ni se salga el texto */
+.ed-top>*,.ed-tools>*,.trans>*,.stagebar>*{flex:none}
+.ed-tools .tb,.ed-top .tb{justify-content:center}
+@media(max-width:1500px){.ed-tools .lbl,#tStraight span,#tShapes span,#tLayout span{display:none}#tStraight,#tShapes,#tLayout{width:40px;padding:0}#tSize{width:100px}}
+@media(max-width:1250px){.ed-tools .tb span:not(#tZoomPct),.ed-tools .lbl{display:none}.ed-tools .tb{width:40px;padding:0}#tFit{width:auto;padding:0 8px}#tSize{width:90px}}
+@media(max-width:1180px){.ed-top .tb span,.ed-top .sync span{display:none}.ed-top .tb,.ed-top .sync{min-width:40px;padding:0 10px}.ed-top button svg+svg{display:none}#pQuality,#pIn,#pOut,.trans .seg:first-child,.trans .chk{display:none}.views .tb{padding:0 8px}}
+.rail button span{max-width:56px;overflow:hidden;text-overflow:ellipsis;text-align:center}
+@media(max-width:1100px){#tRotSel,#tSizeN,#tFocus{display:none}#tSize{width:80px}.ed-tools{gap:3px;padding:6px}}

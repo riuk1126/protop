@@ -117,7 +117,7 @@ function newProject() {
     <div id="npS">${SIZES.map((s, i) => `<button class="opt ${i ? '' : 'on'}" data-i="${i}"><span><b>${s[0]} · ${s[1]} × ${s[2]}</b><small>${s[3]}</small></span></button>`).join('')}
     <button class="opt" data-i="c"><span><b>Personalizado</b><small>Escribe el ancho y alto</small></span></button></div>
     <div class="grid2 hide" id="npC"><label class="fld">Ancho<input id="npW" type="number" value="1600" min="64" max="4096"></label><label class="fld">Alto<input id="npH" type="number" value="900" min="64" max="4096"></label></div>
-    <label class="chk" style="margin:6px 0 2px"><input type="checkbox" id="npL"> Usar capas libres (avanzado). Si no, trabajas sin capas: Boceto → Línea → Color.</label>
+    <label class="chk" style="margin:6px 0 2px"><input type="checkbox" id="npL"> Usar capas libres (avanzado). Si no, trabajas sin capas: Boceto → Vector → Color.</label>
     <label class="fld">Velocidad<select id="npF"><option value="12">12 fps (animación en dos)</option><option value="24" selected>24 fps (cine)</option><option value="30">30 fps (video)</option><option value="15">15 fps</option><option value="8">8 fps</option></select></label>
     <div class="mbtns"><button data-close>Cancelar</button><button class="primary" id="npOk">Crear proyecto</button></div>`, { wide: true });
   b.querySelector('#npS').onclick = (e) => { const o = e.target.closest('[data-i]'); if (!o) return; sel = o.dataset.i; b.querySelectorAll('#npS .opt').forEach((x) => x.classList.toggle('on', x === o)); $('npC').classList.toggle('hide', sel !== 'c'); };
@@ -182,13 +182,13 @@ function help() {
     <kbd>Palma automática</kbd><span>Cuando usas el lápiz, el dedo ya no raya: solo mueve el lienzo.</span>
     <kbd>Solo lápiz</kbd><span>Botón del lápiz arriba: la palma y los dedos ya no dibujan.</span>
     <kbd>Presión</kbd><span>Funciona con el lápiz de la tablet y con tabletas gráficas (Wacom, Huion, XP-Pen). Ajusta la sensibilidad en Ajustes.</span></div>
-    <h3>Sin capas: Boceto → Línea → Color</h3>
-    <p>Cada dibujo tiene tres pestañas que van siempre juntas. Bocetea en <b>Boceto</b>; en <b>Línea</b> toca <b>Pasar a vector</b> para limpiar el boceto o repásalo con tinta; en <b>Color</b> usa el <b>Bote</b> o <b>Pintar zona</b> para colorear sin tapar la línea. El boceto se ve suave debajo y puedes ocultarlo con el ojo.</p>
+    <h3>Sin capas: Boceto → Vector → Color</h3>
+    <p>Cada dibujo tiene tres pestañas que van siempre juntas. Bocetea en <b>Boceto</b>; en <b>Vector</b> toca <b>Pasar a vector</b> para limpiar el boceto o repásalo con tinta; en <b>Color</b> usa el <b>Bote</b> o <b>Pintar zona</b> para colorear sin tapar la línea. El boceto se ve suave debajo y puedes ocultarlo con el ojo.</p>
     <h3>Pantalla</h3>
     <p><b>Modo tablet</b>: lienzo grande, herramientas al costado y la animación pequeña abajo. <b>Modo estudio</b>: todas las herramientas a la vista. Cámbialo con el botón de flechas o en Ajustes.</p>
     <h3>Atajos de teclado</h3>
     <div class="kbd"><kbd>B · E · G · K · L · T</kbd><span>Pincel, borrador, bote, pintar zona, lazo, texto</span><kbd>V · H · Z · I</kbd><span>Transformar, mover vista, zoom, gotero</span>
-    <kbd>, .  ← →</kbd><span>Dibujo anterior / siguiente</span><kbd>↑ ↓</kbd><span>Cambiar de pestaña (Boceto, Línea, Color)</span>
+    <kbd>, .  ← →</kbd><span>Dibujo anterior / siguiente</span><kbd>↑ ↓</kbd><span>Cambiar de pestaña (Boceto, Vector, Color)</span>
     <kbd>Espacio</kbd><span>Mantén para mover la vista · Shift+Espacio o P: reproducir</span><kbd>N</kbd><span>Dibujo en blanco</span>
     <kbd>O</kbd><span>Papel cebolla</span><kbd>Shift</kbd><span>Mientras dibujas: línea recta</span><kbd>[ ]</kbd><span>Tamaño del pincel</span>
     <kbd>R · M · 0</kbd><span>Girar, espejo, ajustar a pantalla</span><kbd>F</kbd><span>Modo enfoque</span>

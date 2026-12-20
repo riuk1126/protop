@@ -13,7 +13,7 @@ export function newLayer(P, name) { return { id: uid(), name, visible: true, opa
 export function createProject({ owner, name, w, h, fps, paper, mode = 'etapas' }) {
   const P = { id: uid(), owner, name, w, h, fps: fps || 24, paper: paper || '#fbfaf6', paperTex: true, mode, layers: [], al: 1, frame: 0, inM: null, outM: null, notes: {}, camera: '', xnotes: '', created: Date.now() };
   if (mode === 'etapas') {
-    const color = newLayer(P, 'Color'), sk = newLayer(P, 'Boceto'), ln = newLayer(P, 'Línea');
+    const color = newLayer(P, 'Color'), sk = newLayer(P, 'Boceto'), ln = newLayer(P, 'Vector');
     color.kind = 'color'; sk.kind = 'boceto'; ln.kind = 'linea';
     for (const L of [color, sk, ln]) L.cels.push(newCel(P));
     P.layers.push(color, sk, ln); P.al = 1;

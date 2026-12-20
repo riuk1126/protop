@@ -156,7 +156,8 @@ export function refresh(opts = {}) {
 }
 function counters() {
   const c = cur(); $('fNum').textContent = P.frame + 1; $('fTot').textContent = len();
-  $('fDraw').textContent = c ? `${AL().name} · dibujo ${String(c.i + 1).padStart(2, '0')}` : `${AL().name} · fotograma vacío`;
+  const lnN = AL().kind === 'linea' ? 'Vector' : AL().name;
+  $('fDraw').textContent = c ? `${lnN} · dibujo ${String(c.i + 1).padStart(2, '0')}` : `${lnN} · fotograma vacío`;
   const fs = $('flipSlider'); fs.max = Math.max(0, len() - 1); fs.value = P.frame;
   $('flipInfo').textContent = `${P.frame + 1} / ${len()}`;
   const zp = $('tZoomPct'); if (zp) zp.textContent = Math.round(view.s * 100) + '%';
@@ -191,7 +192,7 @@ function applyView() {
 export function fit() {
   const el = vp(); if (!el || !P) return; const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
   const simple = document.body.classList.contains('simple') && !document.body.classList.contains('cine');
-  const it = isEt() && !simple && !document.body.classList.contains('cine') ? 58 : 8, ib = isEt() && simple ? 62 : 8, il = simple ? 70 : 8, ir = simple ? 70 : 8;
+  const it = isEt() && !document.body.classList.contains('cine') ? 62 : 8, ib = 8, il = simple ? 70 : 8, ir = simple ? 70 : 8;
   const aw = Math.max(50, w - il - ir), ah = Math.max(50, h - it - ib);
   view.s = Math.min(aw / P.w, ah / P.h) * 0.96; view.r = 0;
   placeWorldAt({ x: P.w / 2, y: P.h / 2 }, il + aw / 2, it + ah / 2); applyView(); $('tRotSel').value = '0';
@@ -800,7 +801,7 @@ function buildToolbar() {
 }
 const TOOLS = [['brush', 'brush', 'Pinceles', 'B'], ['eraser', 'eraser', 'Borrador', 'E'], ['text', 'text', 'Texto', 'T'], ['fill', 'fill', 'Bote', 'G'], ['lassofill', 'lasso', 'Pintar zona', 'K'], ['lasso', 'lasso', 'Lazo', 'L'], ['pan', 'hand', 'Mover vista', 'H'], ['zoom', 'zoom', 'Zoom', 'Z'], ['transform', 'transform', 'Transformar', 'V'], ['picker', 'picker', 'Gotero', 'I']];
 function buildRail() {
-  $('rail').innerHTML = TOOLS.map(([id, i, n, k]) => `<button data-tool="${id}" title="${n} (${k})">${ico(i)}<span>${n === 'Pintar zona' ? 'Zona' : n.split(' ')[0]}</span></button>`).join('') + `<hr><button id="rBlank" title="Dibujo en blanco (N)">${ico('blank')}<span>Dibujo nuevo</span></button>`
+  $('rail').innerHTML = TOOLS.map(([id, i, n, k]) => `<button data-tool="${id}" title="${n} (${k})">${ico(i)}<span>${n === 'Pintar zona' ? 'Zona' : n.split(' ')[0]}</span></button>`).join('') + `<button id="rVec" class="only-vec" title="Pasar el boceto a vector">${ico('pen')}<span>A vector</span></button><hr><button id="rBlank" title="Dibujo en blanco (N)">${ico('blank')}<span>Nuevo</span></button>`
     + `<div class="rail-extra"><button class="swatch" id="rColor" title="Color"><i></i></button><input type="range" id="rSize" min="1" max="120" aria-label="Tamaño" title="Tamaño"><small>Tamaño</small><input type="range" id="rOp" min="3" max="100" aria-label="Opacidad" title="Opacidad"><small>Opacidad</small></div>`;
   $('rColor').onclick = (e) => colorPop(e.currentTarget);
   $('rSize').oninput = (e) => setSize(+e.target.value);
@@ -809,6 +810,7 @@ function buildRail() {
     const b = e.target.closest('[data-tool]');
     if (b) { const t = b.dataset.tool; if (t === T.tool && (t === 'brush' || t === 'eraser' || t === 'fill')) return toolOptions(b, t); setTool(t); }
     if (e.target.closest('#rBlank')) insertBlank();
+    if (e.target.closest('#rVec')) vectorizeBox();
   };
   $('rail').style.order = S.lefty ? 2 : 0;
 }
@@ -865,7 +867,9 @@ function pop(anchor, html, cls = '') {
   return p;
 }
 function brushPop(a) {
-  const p = pop(a, `<h3>Pinceles</h3><div class="bgrid">${BRUSHES.map((b) => `<button data-b="${b.id}" class="${b.id === T.brush && T.tool === 'brush' ? 'on' : ''}"><canvas width="120" height="30"></canvas>${esc(b.name)}</button>`).join('')}</div>
+  const stK = isEt() ? AL().kind : null, allB = !stK || T.allBrushes;
+  const list = allB ? BRUSHES : STAGE_BRUSH[stK].map(brushById);
+  const p = pop(a, `<h3>Pinceles${stK ? ` <small style="font-weight:400;color:var(--mute)">· ${STAGES.find((x) => x[0] === stK)[1]}</small>` : ''}</h3><div class="bgrid">${list.map((b) => `<button data-b="${b.id}" class="${b.id === T.brush && T.tool === 'brush' ? 'on' : ''}"><canvas width="120" height="30"></canvas>${esc(b.name)}</button>`).join('')}</div>
     <div class="lrow"><span>Tamaño</span><input type="range" id="bpS" min="0.5" max="200" step="0.5" value="${sizeOf()}"><b id="bpSv">${sizeOf()}</b></div>
     <div class="lrow"><span>Opacidad</span><input type="range" id="bpO" min="3" max="100" value="${opOf()}"><b id="bpOv">${opOf()}%</b></div>
     <div class="lrow"><span>Suavizado</span><input type="range" id="bpM" min="0" max="95" value="${T.smooth}"><b id="bpMv">${T.smooth}</b></div>
@@ -877,6 +881,7 @@ function brushPop(a) {
   p.querySelector('#bpM').oninput = (e) => { T.smooth = +e.target.value; saveT(); p.querySelector('#bpMv').textContent = e.target.value; };
   p.querySelector('#bpPs').onchange = (e) => { T.pSize = e.target.checked; saveT(); };
   p.querySelector('#bpPo').onchange = (e) => { T.pOp = e.target.checked; saveT(); };
+  if (stK) { const l = document.createElement('button'); l.className = 'link'; l.textContent = allB ? 'Ver solo los de esta pestaña' : 'Ver todos los pinceles'; l.onclick = () => { T.allBrushes = !allB; saveT(); p.remove(); brushPop(a); }; p.querySelector('.bgrid').after(l); }
 }
 const PALETTE = ['#2b2a28', '#000000', '#5f6166', '#9ca0a6', '#ffffff', '#3b7ae6', '#4342FF', '#e0483e', '#FF405F', '#f08a24', '#f2c12e', '#3fae5b', '#16a6a0', '#8a4fd1', '#e86aa8', '#7a4a2a', '#d9b48f', '#1b2a4a'];
 function colorPop(a) {
@@ -1038,12 +1043,14 @@ function setHold(cel, h) {
 }
 
 /* ============ pestañas Boceto · Línea · Color ============ */
-const STAGES = [['boceto', 'Boceto', '#5b8def'], ['linea', 'Línea', '#15162c'], ['color', 'Color', '#FF405F']];
+const STAGE_BRUSH = { boceto: ['blue', 'pencil', 'pencil2B', 'red', 'charcoal', 'soft'], linea: ['ink', 'fine', 'hard'], color: ['marker', 'soft', 'ink', 'charcoal', 'hard'] };
+const STAGES = [['boceto', 'Boceto', '#5b8def'], ['linea', 'Vector', '#4342FF'], ['color', 'Color', '#FF405F']];
 function renderStageBar() {
   const bar = $('stageBar'); if (!bar) return;
-  if (!isEt()) { bar.classList.add('hide'); return; }
+  if (!isEt()) { bar.classList.add('hide'); delete document.body.dataset.stage; return; }
   bar.classList.remove('hide');
   const k = AL().kind;
+  document.body.dataset.stage = k;
   const extra = k === 'linea' ? `<button class="sm accent" id="sbVec" title="Convierte el boceto en líneas limpias">${ico('pen')}Pasar a vector</button>`
     : k === 'color' ? `<label class="chk sm" title="El bote también respeta las líneas del boceto"><input type="checkbox" id="sbFS" ${T.fillSketch ? 'checked' : ''}> Bote usa el boceto</label>` : '';
   const key = k + '|' + T.sketchShow + '|' + T.sketchOp + '|' + T.fillSketch;
@@ -1062,7 +1069,10 @@ export function setStage(kind) {
   commitFloat(); T.stageBrush = T.stageBrush || {};
   const prev = AL().kind; if (T.tool === 'brush') T.stageBrush[prev] = T.brush;
   P.al = i; if (T.stageBrush[kind]) T.brush = T.stageBrush[kind];
+  if (!T.stageBrush[kind]) T.brush = STAGE_BRUSH[kind][0];
+  if (kind !== 'color' && (T.tool === 'fill' || T.tool === 'lassofill')) T.tool = 'brush';
   if (kind === 'color' && T.tool === 'brush' && !T.stageBrush.color) T.brush = 'marker';
+  toast(kind === 'boceto' ? 'Boceto: dibuja suelto con lápiz' : kind === 'linea' ? 'Vector: tinta, rectas, formas y Pasar a vector' : 'Color: bote, pintar zona y marcador');
   saveT(); syncTools(); refresh(); dirty();
 }
 
@@ -1070,7 +1080,7 @@ export function setStage(kind) {
 let tracerReady = null;
 function loadTracer() { return tracerReady || (tracerReady = new Promise((res, rej) => { if (window.ImageTracer) return res(); const sc = document.createElement('script'); sc.src = 'vendor/imagetracer.js'; sc.onload = res; sc.onerror = () => rej(new Error('No se pudo cargar el vectorizador')); document.head.append(sc); })); }
 function vectorizeBox() {
-  const b = modal(`<h2>Pasar a vector</h2><p>Protop lee las líneas de tu boceto y las vuelve líneas limpias y suaves en la pestaña <b>Línea</b>. El boceto no se toca.</p>
+  const b = modal(`<h2>Pasar a vector</h2><p>Protop lee las líneas de tu boceto y las vuelve líneas limpias y suaves en la pestaña <b>Vector</b>. El boceto no se toca.</p>
     <label class="fld">¿Qué dibujos?<select id="vzW"><option value="one">Solo este dibujo</option><option value="all">Todos los dibujos (${AL().cels.length})</option></select></label>
     <label class="fld">Detalle<select id="vzD"><option value="1">Más suave (pocas curvas)</option><option value="2" selected>Normal</option><option value="3">Más fiel al boceto</option></select></label>
     <div class="grid2"><label class="fld">Grosor extra<select id="vzT"><option value="0">Igual al boceto</option><option value="1" selected>Un poco más grueso</option><option value="2">Grueso</option></select></label>
