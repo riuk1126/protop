@@ -22,7 +22,7 @@ async function boot() {
   if (showSplash) mountSplash(sp, VERSION); else sp.remove();
   const t0 = performance.now();
   await store.openStore(); store.persist();
-  bindFileInputs(); bindStatic();
+  bindFileInputs(); bindStatic(); paintUpd(false);
   user = auth.current();
   if (showSplash) { const wait = 2900 - (performance.now() - t0); if (wait > 0) await sleep(wait); sp.classList.add('out'); setTimeout(() => sp.remove(), 500); }
   if (user) goHome(); else showLogin();
@@ -203,12 +203,21 @@ function help() {
 }
 
 /* ============ actualizaciones (la misma para PC y tablet) ============ */
+function paintUpd(busy) {
+  for (const id of ['hUpd', 'eUpd']) {
+    const el = $(id); if (!el) continue;
+    el.classList.toggle('has', !!update); el.classList.toggle('busy', !!busy);
+    el.innerHTML = ico('refresh') + (busy ? 'Buscando…' : update ? `Actualizar a ${esc(update.remote.version)}` : 'Actualizar');
+    el.onclick = () => (update ? updateBox() : checkUpdates(true));
+  }
+}
 async function checkUpdates(manual) {
+  if (manual) paintUpd(true);
   try {
     const r = await plat.checkUpdate(); update = r.state === 'latest' ? null : r;
-    for (const id of ['hUpd', 'eUpd']) { const el = $(id); el.classList.toggle('hide', !update); if (update) { el.textContent = `Actualización ${update.remote.version}`; el.onclick = () => updateBox(); } }
-    if (manual) { if (update) updateBox(); else toast(`Tienes la última versión (${VERSION})`); }
-  } catch (e) { if (manual) toast('No se pudo buscar actualizaciones. Revisa tu internet.'); }
+    paintUpd(false);
+    if (manual) { if (update) updateBox(); else toast(`Ya tienes la última versión (${VERSION})`); }
+  } catch (e) { paintUpd(false); if (manual) toast('No se pudo buscar actualizaciones. Revisa tu internet.'); }
 }
 function updateBox() {
   const v = update.remote;

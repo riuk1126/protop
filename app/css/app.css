@@ -72,7 +72,11 @@ input[type=checkbox]{accent-color:var(--blue);width:18px;height:18px;min-height:
 .brand .plogo{width:36px;height:36px}
 .acct{border-radius:30px;padding:0 14px 0 6px;min-height:40px}
 .acct b{width:30px;height:30px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-size:13px}
-.upd{font-size:13px;padding:6px 12px;border-radius:30px;background:color-mix(in srgb,var(--ok) 20%,var(--panel2));border:1px solid var(--ok);cursor:pointer;white-space:nowrap}
+.upd{font-size:13px;min-height:36px;padding:0 12px;border-radius:30px;white-space:nowrap}
+.upd.has{background:color-mix(in srgb,var(--ok) 22%,var(--panel2));border-color:var(--ok);font-weight:600;animation:updPulse 2s ease-in-out infinite}
+.upd.busy .i{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes updPulse{50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--ok) 25%,transparent)}}
 .hwrap{max-width:1240px;margin:0 auto;padding:clamp(20px,4vw,44px) clamp(16px,3vw,32px) 60px}
 .hhero{border-radius:24px;padding:clamp(24px,4vw,44px);background:linear-gradient(120deg,var(--blue) 0%,#2b2ab8 60%,#1a1a6c 100%);color:#fff;position:relative;overflow:hidden;margin-bottom:34px}
 .hhero::after{content:'';position:absolute;right:-60px;top:-80px;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,#FF405F 0%,#FF405F 32%,transparent 34%);opacity:.9}
