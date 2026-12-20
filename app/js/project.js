@@ -9,11 +9,18 @@ export function newCel(P, src) {
 }
 export function newLayer(P, name) { return { id: uid(), name, visible: true, opacity: 1, locked: false, cels: [] }; }
 
-export function createProject({ owner, name, w, h, fps, paper }) {
-  const P = { id: uid(), owner, name, w, h, fps: fps || 24, paper: paper || '#fbfaf6', paperTex: true, layers: [], al: 1, frame: 0, inM: null, outM: null, notes: {}, camera: '', xnotes: '', created: Date.now() };
-  const bg = newLayer(P, 'Fondo'); const a = newLayer(P, 'Animación 1');
-  a.cels.push(newCel(P));
-  P.layers.push(bg, a);
+// mode 'etapas' (sin capas): cada dibujo tiene Boceto, Línea y Color que van siempre juntos
+export function createProject({ owner, name, w, h, fps, paper, mode = 'etapas' }) {
+  const P = { id: uid(), owner, name, w, h, fps: fps || 24, paper: paper || '#fbfaf6', paperTex: true, mode, layers: [], al: 1, frame: 0, inM: null, outM: null, notes: {}, camera: '', xnotes: '', created: Date.now() };
+  if (mode === 'etapas') {
+    const color = newLayer(P, 'Color'), sk = newLayer(P, 'Boceto'), ln = newLayer(P, 'Línea');
+    color.kind = 'color'; sk.kind = 'boceto'; ln.kind = 'linea';
+    for (const L of [color, sk, ln]) L.cels.push(newCel(P));
+    P.layers.push(color, sk, ln); P.al = 1;
+  } else {
+    const bg = newLayer(P, 'Fondo'); const a = newLayer(P, 'Animación 1');
+    a.cels.push(newCel(P)); P.layers.push(bg, a);
+  }
   return P;
 }
 
@@ -37,10 +44,10 @@ async function toCanvas(blob, w, h) {
 }
 export function meta(P) {
   return {
-    id: P.id, owner: P.owner, name: P.name, w: P.w, h: P.h, fps: P.fps, paper: P.paper, paperTex: P.paperTex,
+    id: P.id, owner: P.owner, name: P.name, w: P.w, h: P.h, fps: P.fps, paper: P.paper, paperTex: P.paperTex, mode: P.mode || 'capas',
     al: P.al, frame: P.frame, inM: P.inM, outM: P.outM, notes: P.notes, camera: P.camera, xnotes: P.xnotes,
     created: P.created, updated: Date.now(), rev: P.rev || 0, syncDirty: P.syncDirty ?? true, drawings: P.layers.reduce((s, L) => s + L.cels.length, 0), length: projLen(P),
-    layers: P.layers.map((L) => ({ id: L.id, name: L.name, visible: L.visible, opacity: L.opacity, locked: L.locked, cels: L.cels.map((c) => ({ id: c.id, hold: c.hold, label: c.label, v: c.v || c.id, uv: c.uv || null })) })),
+    layers: P.layers.map((L) => ({ id: L.id, name: L.name, kind: L.kind || null, visible: L.visible, opacity: L.opacity, locked: L.locked, cels: L.cels.map((c) => ({ id: c.id, hold: c.hold, label: c.label, v: c.v || c.id, uv: c.uv || null })) })),
   };
 }
 export async function save(P, thumb, fromSync) {

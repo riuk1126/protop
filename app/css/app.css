@@ -263,10 +263,53 @@ input[type=checkbox]{accent-color:var(--blue);width:18px;height:18px;min-height:
 
 /* modos */
 body.focus .ed-tools,body.focus .ed-bottom .celbar,body.focus .ed-bottom .panelbody,body.focus .ed-bottom .flipbar,body.focus .ed-top{display:none}
-body.focus #editor{grid-template-rows:0 0 minmax(0,1fr) auto}
+body.focus #editor{grid-template-rows:minmax(0,1fr) auto}
 body.cine .ed-top,body.cine .ed-tools,body.cine .rail,body.cine .ed-bottom,body.cine .vp-tag{display:none}
 body.cine .ed-mid{grid-template-columns:1fr}
-body.cine #editor{grid-template-rows:0 0 1fr 0}
+body.cine #editor{grid-template-rows:1fr}
 body.cine #vp{background:#000}
 @media(max-width:900px){.ed-top .tb span{display:none}.pinfo input{width:120px}}
 @media(max-width:700px){.xs{grid-template-columns:1fr}.xs .side{display:none}.tl{grid-template-columns:120px minmax(0,1fr)}}
+
+/* pestañas Boceto · Línea · Color */
+.stagebar{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:5px;box-shadow:var(--shadow);max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:none}
+.stagebar .st{min-height:38px;border:0;background:transparent;border-radius:11px;padding:0 14px;font-weight:600;gap:8px}
+.stagebar .st i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.stagebar .st.on{background:var(--blue);color:#fff}
+.stagebar .vsep{margin:4px 2px}
+.stagebar .sm{min-height:34px;font-size:13px;border-radius:10px}
+.stagebar input[type=range]{width:90px}
+body.cine .stagebar,body.focus .stagebar{display:none}
+
+/* ===== Modo tablet: lienzo grande, herramientas al costado, animación pequeña abajo ===== */
+.sbar{display:none}
+.rail-extra{display:none}
+body.simple .ed-top,body.simple .ed-tools,body.simple .celbar,body.simple .flipbar{display:none}
+body.simple #editor{grid-template-rows:minmax(0,1fr) auto}
+body.simple .sbar{position:absolute;z-index:4;display:flex;gap:6px;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);border-radius:16px;padding:6px;box-shadow:var(--shadow);backdrop-filter:blur(8px)}
+body.simple .sbar button{min-height:44px;min-width:44px;border-radius:12px;background:transparent;border-color:transparent;padding:0 10px}
+body.simple .sbar button.on{background:color-mix(in srgb,var(--blue) 28%,var(--panel2));border-color:var(--blue)}
+body.simple .sbar .logo-btn .plogo{width:30px;height:30px}
+body.simple .sbarL{left:10px;top:10px;align-items:center}
+body.simple .sbarR{right:10px;top:10px;flex-direction:column}
+body.simple .stagebar{top:auto;bottom:10px}
+body.simple .rail{width:auto;padding:8px 5px;gap:3px}
+body.simple .rail button{width:48px;min-height:46px}
+body.simple .rail button span{display:none}
+body.simple .rail [data-tool=pan],body.simple .rail [data-tool=zoom],body.simple #rBlank,body.simple .rail hr{display:none}
+.rail-extra input[type=range]{height:100px}
+body.simple .rail-extra{display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0}
+.rail-extra .swatch{width:40px;height:40px;min-height:40px}
+.rail-extra input[type=range]{writing-mode:vertical-lr;direction:rtl;width:30px;height:120px;min-height:0}
+.rail-extra small{font-size:10px;color:var(--mute)}
+body.simple .ed-bottom{max-height:none}
+body.simple .trans{padding:4px 8px;gap:4px}
+body.simple #pIn,body.simple #pOut,body.simple .seg:first-child,body.simple #pQuality,body.simple #pFlip,body.simple .trans .chk,body.simple .views,body.simple #pExpand{display:none}
+body.simple .play{width:40px;height:40px}
+body.simple .panelbody{height:104px}
+body.simple .cards{padding:6px 8px;gap:6px}
+body.simple .card{width:96px;border-radius:10px}
+body.simple .card .hold button{min-height:28px;width:28px;font-size:16px}
+body.simple .addcard{width:76px;font-size:11px}
+body.simple .vp-tag{display:none}
+body.simple.focus .sbar,body.simple.focus .stagebar{display:none}

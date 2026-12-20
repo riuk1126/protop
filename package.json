@@ -1,13 +1,13 @@
 {
   "name": "protop",
   "productName": "Protop",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "description": "Estudio de animación cuadro a cuadro: dibuja, dale tiempo y mira tus dibujos moverse.",
   "main": "desktop/main.js",
   "author": { "name": "Mayckol Mori · Arquizo", "email": "mayckol@arquizo.com" },
   "license": "UNLICENSED",
   "private": true,
-  "protop": { "minShell": "1.0.0", "notes": "Tus proyectos se sincronizan con tu cuenta RAIKI entre la computadora y la tablet, también sin internet." },
+  "protop": { "minShell": "1.0.0", "notes": "Sin capas: Boceto, Línea y Color con Pasar a vector y bote de color. Modo tablet y Modo estudio. Mover, zoom y giro con dos dedos. Regla de los tercios. Mejor reconocimiento de círculos." },
   "scripts": {
     "start": "electron .",
     "version-js": "node scripts/version.js",

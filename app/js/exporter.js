@@ -22,6 +22,7 @@ export function openExport(api, preset = 'video') {
       <label class="fld">Qué exportar<select id="exR"><option value="all">Toda la animación</option>${hasRange ? '<option value="io" selected>Solo de In a Out</option>' : ''}</select></label>
       <label class="fld">Repetir (video)<select id="exL"><option value="1">1 vez</option><option value="2">2 veces</option><option value="3">3 veces</option><option value="5">5 veces</option></select></label>
       <label class="chk" style="margin-top:34px"><input type="checkbox" id="exP" checked> Incluir el papel</label>
+      ${P.mode === 'etapas' ? `<label class="chk"><input type="checkbox" id="exK" ${api.sketchInExport() ? 'checked' : ''}> Incluir el boceto</label>` : ''}
     </div>
     <div class="bar hide" id="exBar"><i></i></div><p class="small mute" id="exMsg" style="margin-top:8px"></p>
     <div class="mbtns"><button data-close>Cerrar</button><button class="primary" id="exGo">${ico('share')}Exportar</button></div>`, { wide: true });
@@ -34,12 +35,14 @@ export function openExport(api, preset = 'video') {
     const go = b.querySelector('#exGo'); go.disabled = true; b.querySelector('#exBar').classList.remove('hide');
     const scale = +b.querySelector('#exS').value; const io = b.querySelector('#exR').value === 'io'; const loops = +b.querySelector('#exL').value; const paper = fmt === 'png' || fmt === 'frame' ? b.querySelector('#exP').checked : true;
     const a = io ? (P.inM ?? 0) : 0, z = io ? (P.outM ?? n - 1) : n - 1;
+    const sk = b.querySelector('#exK'); const opt = { sketch: sk ? sk.checked : true };
+    const xa = Object.assign(Object.create(api), { composite: (x, f, w, h, paper) => api.composite(x, f, w, h, paper, opt) });
     try {
       let file;
-      if (fmt === 'video') file = await video(api, a, z, scale, loops, prog);
-      else if (fmt === 'gif') file = await gif(api, a, z, scale, prog);
-      else if (fmt === 'png') file = await pngs(api, a, z, scale, paper, prog);
-      else if (fmt === 'frame') { const c = canvasFor(P, scale); api.composite(c.getContext('2d'), P.frame, c.width, c.height, paper && P.paper !== 'transparent'); file = { name: base(P) + `_f${P.frame + 1}.png`, blob: await new Promise((r) => c.toBlob(r, 'image/png')) }; }
+      if (fmt === 'video') file = await video(xa, a, z, scale, loops, prog);
+      else if (fmt === 'gif') file = await gif(xa, a, z, scale, prog);
+      else if (fmt === 'png') file = await pngs(xa, a, z, scale, paper, prog);
+      else if (fmt === 'frame') { const c = canvasFor(P, scale); xa.composite(c.getContext('2d'), P.frame, c.width, c.height, paper && P.paper !== 'transparent'); file = { name: base(P) + `_f${P.frame + 1}.png`, blob: await new Promise((r) => c.toBlob(r, 'image/png')) }; }
       else { await api.saveNow(); file = { name: base(P) + '.protop', blob: await PR.toFile(P, (v) => prog(v, 'Empaquetando dibujos…')) }; }
       prog(1, 'Guardando…');
       const where = await saveFile(file.name, file.blob);
