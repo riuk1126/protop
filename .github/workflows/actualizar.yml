@@ -1,0 +1,37 @@
+# Publica una actualización de la app (la misma para la computadora y la tablet) sin rearmar instaladores.
+# Se ejecuta al subir cambios de la carpeta app/ a "main". Las apps instaladas la ven en unos minutos
+# y la instalan desde adentro (botón «Actualización» arriba a la derecha).
+name: Publicar actualización
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', 'package.json']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: paginas
+  cancel-in-progress: false
+
+jobs:
+  paquete:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --omit=dev --ignore-scripts
+      - run: node scripts/version.js && node scripts/bundle.js
+        env:
+          NOTES: ${{ github.event.head_commit.message }}
+      - name: Publicar en GitHub Pages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd site && git init -q && git checkout -q -b gh-pages && git add -A
+          git -c user.name="Protop" -c user.email="protop@users.noreply.github.com" commit -qm "Protop $(node -p "require('../package.json').version")"
+          git push -f -q "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" gh-pages

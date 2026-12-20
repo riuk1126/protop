@@ -1,0 +1,111 @@
+# Construye los instaladores de Protop (Windows, Mac, Linux) y el APK de Android, y los publica.
+# Se ejecuta al crear una versión (etiqueta v1.0.0, v1.0.1…) o a mano desde Actions → "Construir instaladores" → "Run workflow".
+name: Construir instaladores
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      solo_android:
+        description: 'Solo volver a armar el APK de Android'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  escritorio:
+    if: ${{ !inputs.solo_android }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: node scripts/version.js
+      - run: npx electron-builder --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: node scripts/version.js
+      - name: Preparar la app
+        working-directory: movil
+        run: |
+          npm install
+          rm -rf www android && mkdir www && cp -r ../app/* www/
+          npx cap add android
+          cp native/*.java android/app/src/main/java/com/arquizo/protop/
+          M=android/app/src/main/AndroidManifest.xml
+          grep -q REQUEST_INSTALL_PACKAGES $M || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />\n</manifest>#' $M
+          # pantalla horizontal y vertical, teclado sin tapar el lienzo
+          sed -i 's#android:name=".MainActivity"#android:name=".MainActivity"\n            android:windowSoftInputMode="adjustResize"#' $M
+          rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          cp -r res/* android/app/src/main/res/
+          sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
+          for f in $(find android/app/src/main/res -name 'splash.png'); do
+            W=$(identify -format '%w' "$f" || echo 0); H=$(identify -format '%h' "$f" || echo 0); [ "$W" = 0 ] && continue; M=$(( W<H ? W : H )); L=$(( M*34/100 ))
+            convert -size ${W}x${H} xc:'#0b0c1d' \( splash-logo.png -resize ${L}x${L} \) -gravity center -composite "$f" || echo "splash sin cambiar: $f"
+          done
+          V=$(node -p "require('../package.json').version")
+          CODE=$(node -p "const [a,b,c]=require('../package.json').version.split('.').map(Number);a*10000+b*100+c")
+          sed -i "s/versionCode [0-9]*/versionCode $CODE/; s/versionName \"[^\"]*\"/versionName \"$V\"/" android/app/build.gradle
+          npx cap sync android
+      - name: Compilar
+        working-directory: movil/android
+        run: ./gradlew assembleRelease --no-daemon -q
+      - name: Firmar y publicar
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KS: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          # la firma del APK vive en el secreto ANDROID_KEYSTORE (contraseña:archivo en base64), nunca en el repositorio
+          if [ -z "$KS" ]; then echo "::error::Falta el secreto ANDROID_KEYSTORE (Settings → Secrets and variables → Actions)"; exit 1; fi
+          KP="${KS%%:*}"; printf '%s' "${KS#*:}" | base64 -d > "$RUNNER_TEMP/protop.jks"
+          BT=$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
+          $BT/zipalign -p -f 4 movil/android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          $BT/apksigner sign --ks "$RUNNER_TEMP/protop.jks" --ks-key-alias protop --ks-pass "pass:$KP" --key-pass "pass:$KP" --out Protop.apk aligned.apk
+          $BT/apksigner verify Protop.apk && ls -la Protop.apk
+          V=$(node -p "require('./package.json').version")
+          for i in $(seq 1 40); do gh release view "v$V" >/dev/null 2>&1 && break; sleep 30; done
+          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "Protop $V" --notes "Protop $V"
+          gh release upload "v$V" Protop.apk --clobber
+
+  paquete:
+    if: ${{ !inputs.solo_android }}
+    needs: [escritorio, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --omit=dev --ignore-scripts
+      - run: node scripts/bundle.js
+      - name: Publicar actualización (PC y tablet)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd site && git init -q && git checkout -q -b gh-pages && git add -A
+          git -c user.name="Protop" -c user.email="protop@users.noreply.github.com" commit -qm "Protop $(node -p "require('../package.json').version")"
+          git push -f -q "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" gh-pages

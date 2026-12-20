@@ -1,0 +1,43 @@
+{
+  "name": "protop",
+  "productName": "Protop",
+  "version": "1.0.0",
+  "description": "Estudio de animación cuadro a cuadro: dibuja, dale tiempo y mira tus dibujos moverse.",
+  "main": "desktop/main.js",
+  "author": { "name": "Mayckol Mori · Arquizo", "email": "mayckol@arquizo.com" },
+  "license": "UNLICENSED",
+  "private": true,
+  "protop": { "minShell": "1.0.0", "notes": "Primera versión de Protop." },
+  "scripts": {
+    "start": "electron .",
+    "version-js": "node scripts/version.js",
+    "dist": "node scripts/version.js && electron-builder --publish never",
+    "bundle": "node scripts/version.js && node scripts/bundle.js"
+  },
+  "dependencies": {
+    "adm-zip": "0.5.16",
+    "electron-updater": "6.3.9"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "com.arquizo.protop",
+    "productName": "Protop",
+    "copyright": "© Mayckol Mori · Arquizo",
+    "directories": { "buildResources": "build", "output": "dist" },
+    "files": ["desktop/**/*", "app/**/*", "build/icon.png", "package.json"],
+    "fileAssociations": [{ "ext": "protop", "name": "Proyecto de Protop", "description": "Proyecto de animación de Protop" }],
+    "publish": { "provider": "github", "releaseType": "release" },
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.ico" },
+    "nsis": {
+      "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "Protop",
+      "installerLanguages": ["es_ES"], "language": "3082", "artifactName": "Protop-Setup.${ext}"
+    },
+    "mac": { "target": [{ "target": "dmg", "arch": ["universal"] }], "icon": "build/icon.png", "category": "public.app-category.graphics-design", "artifactName": "Protop-Mac.${ext}" },
+    "dmg": { "title": "Protop", "artifactName": "Protop-Mac.${ext}" },
+    "linux": { "target": ["AppImage", "deb"], "icon": "build/icons", "category": "Graphics", "synopsis": "Animación cuadro a cuadro", "maintainer": "Mayckol Mori <mayckol@arquizo.com>", "artifactName": "Protop-linux.${ext}" }
+  }
+}

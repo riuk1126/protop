@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Protop</title>
+<link rel="stylesheet" href="css/splash.css">
+<style>html,body{margin:0;background:transparent;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-app-region:drag}
+.splash.win{background:transparent}.splash.win .sp-card{width:600px;border-radius:22px}</style></head>
+<body><div class="splash win" id="sp"></div>
+<script type="module">
+import { mountSplash } from './js/splash.js';
+import { VERSION } from './js/version.js';
+const s = mountSplash(document.getElementById('sp'), VERSION);
+window.protopNative?.onSplash?.((t) => s.setStep(t));
+</script></body></html>
