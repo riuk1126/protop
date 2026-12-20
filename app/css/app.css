@@ -72,6 +72,12 @@ input[type=checkbox]{accent-color:var(--blue);width:18px;height:18px;min-height:
 .brand .plogo{width:36px;height:36px}
 .acct{border-radius:30px;padding:0 14px 0 6px;min-height:40px}
 .acct b{width:30px;height:30px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-size:13px}
+.sync{font-size:13px;min-height:36px;padding:0 12px;border-radius:30px;white-space:nowrap;background:transparent}
+.sync[data-s=syncing] .i{animation:spin 1s linear infinite}
+.sync[data-s=ok]{color:var(--ok)}
+.sync[data-s=error],.sync[data-s=nosession]{color:var(--red)}
+.sync[data-s=offline]{color:var(--mute)}
+@media(max-width:900px){.sync span{display:none}}
 .upd{font-size:13px;min-height:36px;padding:0 12px;border-radius:30px;white-space:nowrap}
 .upd.has{background:color-mix(in srgb,var(--ok) 22%,var(--panel2));border-color:var(--ok);font-weight:600;animation:updPulse 2s ease-in-out infinite}
 .upd.busy .i{animation:spin 1s linear infinite}

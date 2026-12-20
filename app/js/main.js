@@ -9,6 +9,7 @@ import * as PR from './project.js';
 import * as plat from './platform.js';
 import { S, applyTheme } from './settings.js';
 import { openEditor, closeEditor, bindFileInputs, syncTools, fit } from './editor.js';
+import * as sync from './sync.js';
 
 let user = null;
 let update = null;
@@ -79,6 +80,7 @@ async function goHome() {
   $('hAcct').innerHTML = `<b>${esc((user.name || user.email)[0].toUpperCase())}</b>${esc(user.email)}`;
   $('hTheme').innerHTML = ico(S.theme === 'dark' ? 'sun' : 'moon');
   await renderProjects();
+  sync.setOpen(null); sync.kick(300);
 }
 async function renderProjects() {
   const g = $('pgrid'); const q = $('hSearch').value.trim().toLowerCase();
@@ -101,6 +103,7 @@ async function openProject(id) {
   startEditor(P);
 }
 function startEditor(P) {
+  sync.setOpen(P);
   show('editor'); openEditor(P, editorHooks); $('eTheme').innerHTML = ico(S.theme === 'dark' ? 'sun' : 'moon');
   setTimeout(fit, 80);
 }
@@ -221,7 +224,14 @@ function updateBox() {
 }
 
 /* ============ eventos fijos ============ */
+function paintSync(st) {
+  const txt = { idle: 'Nube', syncing: 'Sincronizando…', ok: 'Sincronizado', offline: 'Sin internet · guardado en el equipo', nosession: 'Vuelve a entrar para sincronizar', error: 'No se pudo sincronizar' }[st.status] || 'Nube';
+  for (const id of ['hSync', 'eSync']) { const el = $(id); if (!el) continue; el.dataset.s = st.status; el.innerHTML = ico(st.status === 'offline' ? 'eyeoff' : 'refresh') + `<span>${esc(txt)}</span>`; el.title = st.detail || txt; }
+}
 function bindStatic() {
+  sync.onState(paintSync);
+  addEventListener('protop:synced', () => { if (!$('home').classList.contains('hide')) renderProjects(); });
+  $('hSync').onclick = $('eSync').onclick = () => { sync.syncAll(); toast(navigator.onLine ? 'Sincronizando con tu cuenta…' : 'Sin internet: se sincroniza cuando vuelva la conexión'); };
   $('lgForm').addEventListener('submit', submitLogin);
   $('lgForgot').onclick = forgot;
   $('hNew').innerHTML = ico('plus') + 'Nuevo proyecto'; $('hNew').onclick = newProject;
@@ -239,9 +249,9 @@ function bindStatic() {
     if (e.target.closest('[data-more]')) {
       return menu(e.target.closest('[data-more]'), [
         { icon: 'folder', label: 'Abrir', run: () => openProject(id) },
-        { icon: 'text', label: 'Cambiar nombre', run: async () => { const m = await store.getProject(id); promptBox('Nombre del proyecto', 'Nombre', m.name, async (v) => { m.name = v; await store.putProject(m); renderProjects(); }); } },
-        { icon: 'dup', label: 'Duplicar', run: async () => { await PR.duplicate(id, user.email); renderProjects(); } },
-        { icon: 'trash', label: 'Borrar', run: async () => { const m = await store.getProject(id); confirmBox('¿Borrar el proyecto?', `«${m.name}» se borrará de este equipo y no se puede recuperar.`, 'Borrar', async () => { await PR.remove(id); renderProjects(); }); } },
+        { icon: 'text', label: 'Cambiar nombre', run: async () => { const m = await store.getProject(id); promptBox('Nombre del proyecto', 'Nombre', m.name, async (v) => { m.name = v; m.syncDirty = true; m.updated = Date.now(); await store.putProject(m); renderProjects(); sync.kick(500); }); } },
+        { icon: 'dup', label: 'Duplicar', run: async () => { await PR.duplicate(id, user.email); renderProjects(); sync.kick(500); } },
+        { icon: 'trash', label: 'Borrar', run: async () => { const m = await store.getProject(id); confirmBox('¿Borrar el proyecto?', `«${m.name}» se borrará de este equipo y de la nube (también de tus otros equipos). No se puede recuperar.`, 'Borrar', async () => { await PR.remove(id); renderProjects(); }); } },
       ]);
     }
     openProject(id);

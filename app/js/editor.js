@@ -44,7 +44,7 @@ const opOf = () => T.ops[T.brush] ?? brush().op;
 
 /* ============ abrir ============ */
 export function openEditor(project, h) {
-  P = project; hooks = h || {};
+  P = project; hooks = h || {}; unsaved = false;
   maxPx = clamp(Math.floor(260e6 / (P.w * P.h * 4)), 8, 40);
   undoS.length = 0; redoS.length = 0; thumbs.clear(); sel = new Set(); selMode = false; float = null; lasso = null;
   [cPaper, cOnion, cBelow, cStroke, cAbove, cPlay, cOver] = ['cPaper', 'cOnion', 'cBelow', 'cStroke', 'cAbove', 'cPlay', 'cOver'].map($);
@@ -63,14 +63,16 @@ export function closeEditor() { stop(); commitFloat(); clearTimeout(saveTimer); 
 
 /* ============ guardado ============ */
 function setSaved(t) { $('eMeta').textContent = `${P.w} × ${P.h} px · ${P.fps} fps · ${t}`; }
-export function dirty() { setSaved('Cambios sin guardar'); clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 1200); }
-export async function saveNow() {
+let unsaved = false;
+export function dirty() { unsaved = true; setSaved('Cambios sin guardar'); clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 1200); }
+export async function saveNow(force) {
   if (!P) return; if (saving) { dirty(); return; }
+  if (!unsaved && !force) return; unsaved = false;
   saving = true; setSaved('Guardando…');
   try {
     const t = mk(360, Math.round(360 * P.h / P.w)); composite(t.getContext('2d'), firstDrawnFrame(), t.width, t.height, true);
     await PR.save(P, t.toDataURL('image/jpeg', 0.75)); setSaved('Guardado');
-  } catch (e) { console.error(e); setSaved('No se pudo guardar'); toast('No se pudo guardar en este equipo. Exporta el proyecto para no perderlo.'); }
+  } catch (e) { console.error(e); unsaved = true; setSaved('No se pudo guardar'); toast('No se pudo guardar en este equipo. Exporta el proyecto para no perderlo.'); }
   saving = false;
 }
 function firstDrawnFrame() { const L = P.layers.find((l) => l.cels.length && l !== P.layers[0]) || AL(); return Math.min(P.frame, len() - 1); }
@@ -250,7 +252,7 @@ function thumb(cel) {
   return t;
 }
 function drawThumb(cel, t = thumbs.get(cel)) { if (!t) return; const x = t.getContext('2d'); x.clearRect(0, 0, t.width, t.height); x.drawImage(cel.c, 0, 0, t.width, t.height); }
-function touched(cel, quiet) { cel.dirty = true; cel._drawn = true; blankCache.delete(cel); drawThumb(cel); document.querySelectorAll(`canvas[data-cel="${cel.id}"]`).forEach((c) => { const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.drawImage(cel.c, 0, 0, c.width, c.height); }); if (!quiet) dirty(); }
+function touched(cel, quiet) { cel.dirty = true; cel.v = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); cel._drawn = true; blankCache.delete(cel); drawThumb(cel); document.querySelectorAll(`canvas[data-cel="${cel.id}"]`).forEach((c) => { const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.drawImage(cel.c, 0, 0, c.width, c.height); }); if (!quiet) dirty(); }
 
 /* ============ asegurar un dibujo donde se va a pintar ============ */
 function ensureCel() {
