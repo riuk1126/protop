@@ -43,6 +43,7 @@ const P = {
   first: '<path d="M6 5v14M18 6l-8 6 8 6z"/>', prev: '<path d="m15 6-6 6 6 6"/>', next: '<path d="m9 6 6 6-6 6"/>',
   play: '<path d="M7 4v16l13-8z" fill="currentColor" stroke="none"/>', pause: '<path d="M7 4h4v16H7zM14 4h4v16h-4z" fill="currentColor" stroke="none"/>',
   loop: '<path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>',
+  bulb: '<path d="M9 18h6M10 22h4M8.5 15a7 7 0 1 1 7 0c-.7.5-1 1.200-1 2v1h-5v-1c0-.8-.3-1.500-1-2z"/>',
   screen: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4M10 8.5v5l4-2.5z"/>',
   camera: '<path d="m22 8-6 4 6 4z"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
@@ -106,7 +107,7 @@ export function promptBox(title, label, value, fn) {
 export function menu(anchor, items) {
   closeMenu();
   const m = document.createElement('div'); m.className = 'menu'; m.id = 'menu';
-  m.innerHTML = items.map((it, i) => it === '-' ? '<hr>' : `<button data-i="${i}" ${it.disabled ? 'disabled' : ''}>${it.icon ? ico(it.icon) : ''}<span>${esc(it.label)}</span>${it.hint ? `<small>${esc(it.hint)}</small>` : ''}</button>`).join('');
+  m.innerHTML = items.map((it, i) => it === '-' ? '<hr>' : `<button data-i="${i}" class="${it.danger ? 'dangerTxt' : ''}" ${it.disabled ? 'disabled' : ''}>${it.icon ? ico(it.icon) : ''}<span>${esc(it.label)}</span>${it.hint ? `<small>${esc(it.hint)}</small>` : ''}</button>`).join('');
   document.body.append(m);
   const r = anchor.getBoundingClientRect(); const mw = m.offsetWidth, mh = m.offsetHeight;
   m.style.left = Math.min(innerWidth - mw - 8, Math.max(8, r.left)) + 'px';

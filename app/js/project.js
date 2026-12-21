@@ -45,7 +45,7 @@ async function toCanvas(blob, w, h) {
 export function meta(P) {
   return {
     id: P.id, owner: P.owner, name: P.name, w: P.w, h: P.h, fps: P.fps, paper: P.paper, paperTex: P.paperTex, mode: P.mode || 'capas',
-    al: P.al, frame: P.frame, inM: P.inM, outM: P.outM, notes: P.notes, camera: P.camera, xnotes: P.xnotes,
+    al: P.al, frame: P.frame, inM: P.inM, outM: P.outM, notes: P.notes, camera: P.camera, xnotes: P.xnotes, guide: P.guide || null,
     created: P.created, updated: Date.now(), rev: P.rev || 0, syncDirty: P.syncDirty ?? true, drawings: P.layers.reduce((s, L) => s + L.cels.length, 0), length: projLen(P),
     layers: P.layers.map((L) => ({ id: L.id, name: L.name, kind: L.kind || null, visible: L.visible, opacity: L.opacity, locked: L.locked, cels: L.cels.map((c) => ({ id: c.id, hold: c.hold, label: c.label, v: c.v || c.id, uv: c.uv || null })) })),
   };

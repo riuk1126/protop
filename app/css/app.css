@@ -297,11 +297,8 @@ body.simple .rail{width:auto;padding:8px 5px;gap:3px}
 body.simple .rail button{width:48px;min-height:46px}
 body.simple .rail button span{white-space:normal;line-height:1.05;text-align:center;display:none}
 body.simple .rail [data-tool=pan],body.simple .rail [data-tool=zoom],body.simple #rBlank,body.simple .rail hr{display:none}
-.rail-extra input[type=range]{height:100px}
 body.simple .rail-extra{display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0}
 .rail-extra .swatch{width:40px;height:40px;min-height:40px}
-.rail-extra input[type=range]{writing-mode:vertical-lr;direction:rtl;width:30px;height:120px;min-height:0}
-.rail-extra small{font-size:10px;color:var(--mute)}
 body.simple .ed-bottom{max-height:none}
 body.simple .trans{padding:4px 8px;gap:4px}
 body.simple #pIn,body.simple #pOut,body.simple .seg:first-child,body.simple #pQuality,body.simple #pFlip,body.simple .trans .chk,body.simple .views,body.simple #pExpand{display:none}
@@ -319,7 +316,7 @@ body.simple.focus .sbar,body.simple.focus .stagebar{display:none}
 body[data-stage=linea] .rail .only-vec{display:flex!important}
 body[data-stage=boceto] .rail [data-tool=fill],body[data-stage=boceto] .rail [data-tool=lassofill],
 body[data-stage=linea] .rail [data-tool=fill],body[data-stage=linea] .rail [data-tool=lassofill]{display:none}
-.stagebar .st[data-st=linea].on{background:#4342FF}
+.stagebar .st.on i{background:#fff!important}
 /* barras: que nada se aplaste ni se salga el texto */
 .ed-top>*,.ed-tools>*,.trans>*,.stagebar>*{flex:none}
 .ed-tools .tb,.ed-top .tb{justify-content:center}
@@ -328,3 +325,68 @@ body[data-stage=linea] .rail [data-tool=fill],body[data-stage=linea] .rail [data
 @media(max-width:1180px){.ed-top .tb span,.ed-top .sync span{display:none}.ed-top .tb,.ed-top .sync{min-width:40px;padding:0 10px}.ed-top button svg+svg{display:none}#pQuality,#pIn,#pOut,.trans .seg:first-child,.trans .chk{display:none}.views .tb{padding:0 8px}}
 .rail button span{max-width:56px;overflow:hidden;text-overflow:ellipsis;text-align:center}
 @media(max-width:1100px){#tRotSel,#tSizeN,#tFocus{display:none}#tSize{width:80px}.ed-tools{gap:3px;padding:6px}}
+
+.menu{display:flex;flex-direction:column}
+.menu button{flex:none}
+.menu button.dangerTxt{color:var(--red)}
+.card{-webkit-touch-callout:none}
+body.lefty .ed-mid{grid-template-columns:minmax(0,1fr) auto}
+
+/* ===== tamaño y opacidad: barras verticales ===== */
+.pcb{position:absolute;left:8px;top:72px;bottom:12px;width:46px;z-index:3;display:flex;flex-direction:column;justify-content:center;gap:12px;pointer-events:none}
+.pcw{--t:.5;flex:0 1 218px;min-height:0;display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:auto;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);border-radius:16px;padding:6px 0 5px;box-shadow:var(--shadow);transition:opacity .15s}
+.pcw small{font-size:9.5px;color:var(--mute);line-height:1}
+.pcw>b{font-size:12px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.pct{position:relative;flex:1;min-height:70px;width:44px;touch-action:none;cursor:ns-resize;border-radius:10px}
+.pct::before{content:'';position:absolute;left:15px;right:15px;top:2px;bottom:2px;border-radius:8px;background:var(--panel3)}
+.pct::after{content:'';position:absolute;left:15px;right:15px;bottom:2px;height:calc((100% - 30px)*var(--t) + 13px);border-radius:8px;background:var(--blue)}
+.pcw[data-k=s] .pct::before{clip-path:polygon(0 0,100% 0,68% 100%,32% 100%)}
+.pcw[data-k=s] .pct::after{display:none}
+.pct i{position:absolute;z-index:1;left:5px;right:5px;height:30px;bottom:calc((100% - 30px)*var(--t));border-radius:9px;background:#fff;border:1px solid #0003;box-shadow:0 2px 8px #0006}
+.pct i::after{content:'';position:absolute;left:9px;right:9px;top:50%;height:2px;margin-top:-1px;border-radius:2px;background:#15162c66}
+.pct:focus-visible{outline:2px solid var(--blue2)}
+.pcw.off{opacity:.35}
+.pcv{position:absolute;left:56px;width:150px;padding:8px;background:#fff;color:#15162c;border-radius:16px;box-shadow:var(--shadow);text-align:center;pointer-events:none}
+.pcv span{height:134px;display:grid;place-items:center;overflow:hidden}
+.pcv i{border-radius:50%;display:block}
+.pcv b{font-size:16px;font-variant-numeric:tabular-nums}
+body.lefty .pcb{left:auto;right:8px}
+body.lefty .pcv{left:auto;right:56px}
+body.simple.lefty .sbarL{left:auto;right:10px}
+body.simple.lefty .sbarR{right:auto;left:10px}
+body.cine .pcb,body.cine .guia,body.cine .sbar{display:none!important}
+
+/* ===== guía: qué podrías dibujar después (abajo, sin tapar el lienzo) ===== */
+.pbw{display:flex;min-height:0}
+.pbw .panelbody{flex:1}
+.guia{flex:0 1 580px;display:flex;gap:12px;align-items:center;padding:8px 12px;border-left:1px solid var(--line);background:var(--bg2);overflow:auto}
+.guia .gt{flex:1}
+.guia small{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--mute)}
+.guia small .i{width:15px;height:15px;color:#f2c12e}
+.guia h4{margin:1px 0 2px;font-size:17px;letter-spacing:-.01em;line-height:1.15}
+.guia p,.guia ul{margin:0;font-size:13.5px;line-height:1.3;color:var(--mute)}
+.guia ul{padding:0;list-style:none}
+.guia p b,.guia li b{color:var(--ink);font-weight:600}
+.guia .gb{display:flex;flex-direction:column;gap:6px;flex:none}
+.guia .gb button{min-height:40px;font-size:13.5px}
+.ed-bottom.min .guia,body.focus .guia{display:none}
+body.simple .panelbody{height:124px}
+@media(max-width:900px){.pbw{flex-direction:column-reverse}.pbw .panelbody{flex:none}.guia{flex:none;border-left:0;border-bottom:1px solid var(--line)}}
+.gacts{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.gacts button{min-height:44px;font-size:14px;white-space:normal;line-height:1.1}
+/* mientras dibujas, todo lo flotante se aparta */
+#vp.drawing .pcb{opacity:.12;pointer-events:none}
+#vp.drawing .pcw{pointer-events:none}
+
+/* ===== botones Pro dentro del Modo tablet ===== */
+#sbPro{font-size:12px;font-weight:700;letter-spacing:.03em;padding:0!important}
+body.simple.picking .celbar,body.simple.pro .celbar{display:flex}
+body.simple.pro:not(.focus):not(.cine) .ed-tools{display:flex;justify-content:safe center}
+body.simple.pro:not(.focus):not(.cine) #editor{grid-template-rows:auto minmax(0,1fr) auto}
+body.simple.pro :is(#tFocus,#tUndo,#tRedo,#tSize,#tSizeN,#tBrushSel,#tColor,#tOnion,#tGuia,#tReg,#tLayout,.ed-tools .lbl,.ed-tools .vsep){display:none}
+body.simple.pro :is(#pIn,#pOut,#pFlip){display:inline-flex}
+body.simple.pro .trans .seg:first-child,body.simple.pro .views{display:flex}
+body.simple.pro #pQuality{display:block}
+body.simple.pro .ed-tools .tb span{display:inline}
+body.simple.pro .ed-tools .tb{width:auto;padding:0 12px}
+body.simple .celbar button{min-height:40px}

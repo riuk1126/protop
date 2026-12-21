@@ -6,6 +6,8 @@ export const BRUSHES = [
   { id: 'red', name: 'Lápiz rojo', kind: 'grain', size: 5, op: 85, grain: 0.45, color: '#e0483e' },
   { id: 'ink', name: 'Tinta', kind: 'round', size: 6, op: 100 },
   { id: 'fine', name: 'Pluma fina', kind: 'round', size: 2.5, op: 100, taper: 1 },
+  { id: 'nib', name: 'Plumilla', kind: 'nib', size: 9, op: 100, solid: true },
+  { id: 'tech', name: 'Estilógrafo', kind: 'round', size: 4, op: 100, flat: true, solid: true },
   { id: 'marker', name: 'Marcador', kind: 'round', size: 18, op: 55, flat: true },
   { id: 'soft', name: 'Aerógrafo', kind: 'soft', size: 40, op: 35 },
   { id: 'charcoal', name: 'Carboncillo', kind: 'grain', size: 16, op: 75, grain: 0.16 },
@@ -17,9 +19,11 @@ export const brushById = (id) => BRUSHES.find((b) => b.id === id) || BRUSHES[0];
 export function radius(st, p) {
   const base = st.size / 2;
   if (!st.pSize || st.b.flat) return base;
+  // plumilla: fina al rozar, gruesa al apretar, y algo más ancha en los trazos verticales
+  if (st.b.kind === 'nib' && !st.erase) return Math.max(0.35, base * (0.07 + 1.25 * Math.pow(p, 1.6)) * (st.dir || 1));
   return Math.max(0.35, base * (0.18 + 1.0 * p));
 }
-function alphaOf(st, p) { return st.pOp ? 0.25 + 0.75 * p : 1; }
+function alphaOf(st, p) { return st.pOp && !st.b.solid ? 0.25 + 0.75 * p : 1; }
 
 function setInk(x, st) {
   if (st.erase) { x.globalCompositeOperation = 'destination-out'; x.fillStyle = x.strokeStyle = '#000'; }
@@ -80,7 +84,8 @@ export function seg(x, st, a, b) {
     }
   } else {
     x.lineCap = 'round'; x.lineJoin = 'round';
-    const n = Math.max(1, Math.ceil(dist / 2.5));
+    if (kind === 'nib') { const t = 0.8 + 0.4 * Math.abs(b.y - a.y) / dist; st.dir = (st.dir || t) + (t - (st.dir || t)) * 0.15; }
+    const n = Math.max(1, Math.ceil(dist / (kind === 'nib' ? 1.2 : 2.5)));
     let px = a.x, py = a.y;
     for (let i = 1; i <= n; i++) {
       const t = i / n, p = a.p + (b.p - a.p) * t, nx = a.x + (b.x - a.x) * t, ny = a.y + (b.y - a.y) * t;
@@ -94,7 +99,7 @@ export function seg(x, st, a, b) {
 
 // dibuja una lista de puntos completa (formas perfectas, líneas rectas)
 export function path(x, st, pts, closed) {
-  if (!pts.length) return;
+  if (!pts.length) return; st.dir = 0;
   dab(x, st, pts[0]);
   for (let i = 1; i < pts.length; i++) seg(x, st, pts[i - 1], pts[i]);
   if (closed && pts.length > 2) seg(x, st, pts[pts.length - 1], pts[0]);

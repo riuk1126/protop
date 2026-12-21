@@ -8,7 +8,7 @@ import * as store from './store.js';
 import * as PR from './project.js';
 import * as plat from './platform.js';
 import { S, applyTheme, applyLayout } from './settings.js';
-import { openEditor, closeEditor, bindFileInputs, syncTools, fit } from './editor.js';
+import { openEditor, closeEditor, bindFileInputs, syncTools, fit, renderPanel } from './editor.js';
 import * as sync from './sync.js';
 
 let user = null;
@@ -117,13 +117,12 @@ function newProject() {
     <div id="npS">${SIZES.map((s, i) => `<button class="opt ${i ? '' : 'on'}" data-i="${i}"><span><b>${s[0]} · ${s[1]} × ${s[2]}</b><small>${s[3]}</small></span></button>`).join('')}
     <button class="opt" data-i="c"><span><b>Personalizado</b><small>Escribe el ancho y alto</small></span></button></div>
     <div class="grid2 hide" id="npC"><label class="fld">Ancho<input id="npW" type="number" value="1600" min="64" max="4096"></label><label class="fld">Alto<input id="npH" type="number" value="900" min="64" max="4096"></label></div>
-    <label class="chk" style="margin:6px 0 2px"><input type="checkbox" id="npL"> Usar capas libres (avanzado). Si no, trabajas sin capas: Boceto → Vector → Color.</label>
     <label class="fld">Velocidad<select id="npF"><option value="12">12 fps (animación en dos)</option><option value="24" selected>24 fps (cine)</option><option value="30">30 fps (video)</option><option value="15">15 fps</option><option value="8">8 fps</option></select></label>
     <div class="mbtns"><button data-close>Cancelar</button><button class="primary" id="npOk">Crear proyecto</button></div>`, { wide: true });
   b.querySelector('#npS').onclick = (e) => { const o = e.target.closest('[data-i]'); if (!o) return; sel = o.dataset.i; b.querySelectorAll('#npS .opt').forEach((x) => x.classList.toggle('on', x === o)); $('npC').classList.toggle('hide', sel !== 'c'); };
   b.querySelector('#npOk').onclick = async () => {
     let w, h; if (sel === 'c') { w = Math.max(64, Math.min(4096, +$('npW').value | 0)); h = Math.max(64, Math.min(4096, +$('npH').value | 0)); } else [, w, h] = SIZES[+sel];
-    const P = PR.createProject({ owner: user.email, name: $('npN').value.trim() || 'Animación', w, h, fps: +$('npF').value, mode: $('npL').checked ? 'capas' : 'etapas' });
+    const P = PR.createProject({ owner: user.email, name: $('npN').value.trim() || 'Animación', w, h, fps: +$('npF').value, mode: 'etapas' });
     closeModal(); await PR.save(P, ''); startEditor(P);
   };
 }
@@ -164,8 +163,8 @@ function settings() {
   bind('stC', (t) => (S.curve = +t.value)); bind('stPen', (t) => (S.penOnly = t.checked)); bind('stMouse', (t) => (S.mouseSpeed = t.checked));
   bind('stRot', (t) => (S.twoFingerRotate = t.checked)); bind('stTap', (t) => (S.twoTapUndo = t.checked)); bind('stH', (t) => (S.shapeHold = +t.value));
   bind('stDark', (t) => { S.theme = t.checked ? 'dark' : 'light'; applyTheme(); }); bind('stAuto', (t) => (S.autoUpdate = t.checked));
-  bind('stLay', (t) => { S.layout = t.value; applyLayout(); setTimeout(fit, 60); }); bind('stPalm', (t) => (S.autoPalm = t.checked));
-  bind('stLefty', (t) => { S.lefty = t.checked; const r = $('rail'); r.style.order = S.lefty ? 2 : 0; });
+  bind('stLay', (t) => { S.layout = t.value; applyLayout(); renderPanel(); setTimeout(fit, 60); }); bind('stPalm', (t) => (S.autoPalm = t.checked));
+  bind('stLefty', (t) => { S.lefty = t.checked; const r = $('rail'); r.style.order = S.lefty ? 2 : 0; applyLayout(); setTimeout(fit, 60); });
   $('stName').onclick = () => promptBox('Tu nombre', 'Nombre', user.name, (v) => { auth.rename(user.email, v); user.name = v; toast('Nombre cambiado'); });
   $('stPass').onclick = () => {
     const m = modal(`<h2>Cambiar contraseña</h2><p>Cambia la contraseña de tu cuenta RAIKI: también cambia para ArkiPro y Kivo.</p><label class="fld">Contraseña nueva (mínimo ${auth.MIN_CLAVE} caracteres)<input id="cpN" type="password" autocomplete="new-password"></label><label class="fld">Repítela<input id="cpN2" type="password" autocomplete="new-password"></label><p class="err" id="cpE"></p><div class="mbtns"><button data-close>Cancelar</button><button class="primary" id="cpOk">Cambiar</button></div>`);
@@ -184,13 +183,19 @@ function help() {
     <kbd>Presión</kbd><span>Funciona con el lápiz de la tablet y con tabletas gráficas (Wacom, Huion, XP-Pen). Ajusta la sensibilidad en Ajustes.</span></div>
     <h3>Sin capas: Boceto → Vector → Color</h3>
     <p>Cada dibujo tiene tres pestañas que van siempre juntas. Bocetea en <b>Boceto</b>; en <b>Vector</b> toca <b>Pasar a vector</b> para limpiar el boceto o repásalo con tinta; en <b>Color</b> usa el <b>Bote</b> o <b>Pintar zona</b> para colorear sin tapar la línea. El boceto se ve suave debajo y puedes ocultarlo con el ojo.</p>
+    <h3>Guía de movimiento</h3>
+    <p>El botón del foco te <b>dice</b> qué podrías dibujar después; no dibuja nada. Elige una acción (salto, caminata, golpe…) y va pose por pose, o déjala en «Solo ideas» y compara tus dos últimos dibujos.</p>
+    <h3>Tamaño y opacidad</h3>
+    <p>Sube o baja las barras del costado. Sin soltar, aleja el dedo hacia un lado para ajustar más fino.</p>
+    <h3>Opciones de un dibujo</h3>
+    <p>Mantén presionado un dibujo abajo (o clic derecho): duplicar, mover, copiar, elegir varios o eliminar.</p>
     <h3>Pantalla</h3>
-    <p><b>Modo tablet</b>: lienzo grande, herramientas al costado y la animación pequeña abajo. <b>Modo estudio</b>: todas las herramientas a la vista. Cámbialo con el botón de flechas o en Ajustes.</p>
+    <p><b>Modo tablet</b>: lienzo grande, herramientas al costado y la animación pequeña abajo. <b>Modo estudio</b>: todas las herramientas a la vista. El botón <b>PRO</b> del Modo tablet muestra las herramientas del estudio sin salir. Cambia de modo en Ajustes.</p>
     <h3>Atajos de teclado</h3>
     <div class="kbd"><kbd>B · E · G · K · L · T</kbd><span>Pincel, borrador, bote, pintar zona, lazo, texto</span><kbd>V · H · Z · I</kbd><span>Transformar, mover vista, zoom, gotero</span>
     <kbd>, .  ← →</kbd><span>Dibujo anterior / siguiente</span><kbd>↑ ↓</kbd><span>Cambiar de pestaña (Boceto, Vector, Color)</span>
     <kbd>Espacio</kbd><span>Mantén para mover la vista · Shift+Espacio o P: reproducir</span><kbd>N</kbd><span>Dibujo en blanco</span>
-    <kbd>O</kbd><span>Papel cebolla</span><kbd>Shift</kbd><span>Mientras dibujas: línea recta</span><kbd>[ ]</kbd><span>Tamaño del pincel</span>
+    <kbd>O</kbd><span>Papel cebolla</span><kbd>J</kbd><span>Guía</span><kbd>Shift</kbd><span>Mientras dibujas: línea recta</span><kbd>[ ]</kbd><span>Tamaño del pincel</span>
     <kbd>R · M · 0</kbd><span>Girar, espejo, ajustar a pantalla</span><kbd>F</kbd><span>Modo enfoque</span>
     <kbd>Ctrl+Z / Ctrl+Y</kbd><span>Deshacer / rehacer</span><kbd>Ctrl+C / Ctrl+V</kbd><span>Copiar / pegar dibujos o recortes</span><kbd>Ctrl+D</kbd><span>Duplicar dibujo</span><kbd>Ctrl+S</kbd><span>Guardar</span><kbd>Ctrl+E</kbd><span>Exportar</span></div>
     <h3>Cómo funciona el tiempo</h3>

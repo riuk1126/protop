@@ -102,6 +102,7 @@
     <button class="ib" id="tMirror" title="Espejo (ver al revés)"></button>
     <div class="vsep"></div>
     <button class="ib" id="tOnion" title="Papel cebolla (O)"></button>
+    <button class="ib" id="tGuia" title="Guía: qué podrías dibujar después (J)"></button>
     <button class="ib" id="tReg" title="Guías: regla de los tercios, cuadrícula, zona segura"></button>
     <button class="ib" id="tPaper" title="Papel"></button>
     <button class="ib" id="tPen" title="Solo lápiz: los dedos mueven y hacen zoom"></button>
@@ -126,6 +127,7 @@
       <div class="stagebar hide" id="stageBar"></div>
       <div class="sbar sbarL" id="sbarL"></div>
       <div class="sbar sbarR" id="sbarR"></div>
+      <div class="pcb" id="pcb"></div>
       <div class="vp-tag" id="vpTag"></div>
       <div class="shape-tag hide" id="shapeTag"></div>
       <div class="floatbar hide" id="floatBar"></div>
@@ -152,7 +154,7 @@
       <label class="chk sm"><input type="checkbox" id="pWrap"> Dar la vuelta</label>
       <div class="sp"></div>
       <div class="seg views">
-        <button class="tb sm on" data-view="cards">Capa</button>
+        <button class="tb sm on" data-view="cards">Dibujos</button>
         <button class="tb sm" data-view="timeline">Línea de tiempo</button>
         <button class="tb sm" data-view="xsheet">X-Sheet</button>
       </div>
@@ -160,7 +162,7 @@
       <button class="ib" id="pHide" title="Ocultar panel"></button>
     </div>
     <div class="celbar" id="celBar"></div>
-    <div class="panelbody" id="panelBody"></div>
+    <div class="pbw"><div class="panelbody" id="panelBody"></div><div class="guia hide" id="guia"></div></div>
     <div class="flipbar"><span>Pasar dibujos</span><input type="range" id="flipSlider" min="0" max="0" value="0" aria-label="Pasar dibujos"><b id="flipInfo">1 / 1</b></div>
   </footer>
 </section>
