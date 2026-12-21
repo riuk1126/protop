@@ -1,3 +1,4 @@
+import { customById, tipCanvas, grainPaper } from './brushlib.js';
 // Pinceles de Protop. Todos responden a la presión del lápiz (tablet o tableta gráfica).
 export const BRUSHES = [
   { id: 'pencil', name: 'Lápiz', kind: 'grain', size: 4, op: 95, grain: 0.5 },
@@ -13,7 +14,34 @@ export const BRUSHES = [
   { id: 'charcoal', name: 'Carboncillo', kind: 'grain', size: 16, op: 75, grain: 0.16 },
   { id: 'hard', name: 'Duro (pixel)', kind: 'hard', size: 3, op: 100 },
 ];
-export const brushById = (id) => BRUSHES.find((b) => b.id === id) || BRUSHES[0];
+export const brushById = (id) => BRUSHES.find((b) => b.id === id) || customById(id) || BRUSHES[0];
+
+// punta teñida del color del trazo, en tres tamaños para que se vea bien también chiquita
+let tinted = null;
+function tint(st) {
+  const src = tipCanvas(st.b); if (!src) return null; const key = st.b.id + '|' + (st.b.v ?? st.b.upd) + '|' + st.color;
+  if (tinted && tinted.key === key && tinted.src === src) return tinted.t;
+  let prev = src; const t = [128, 48, 16].map((n) => { const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(prev, 0, 0, n, n); prev = c; return c; });
+  t.forEach((c) => { const x = c.getContext('2d'); x.globalCompositeOperation = 'source-in'; x.fillStyle = st.color; x.fillRect(0, 0, c.width, c.height); });
+  tinted = { key, src, t }; return t;
+}
+function stamp(x, st, cx, cy, r, p, ang) {
+  const t = tint(st), b = st.b; if (!t) { x.globalAlpha = 1; x.beginPath(); x.arc(cx, cy, r, 0, 6.2832); x.fill(); return; }
+  if (b.scatter) { const a = Math.random() * 6.2832, d = Math.random() * r * b.scatter / 100; cx += Math.cos(a) * d; cy += Math.sin(a) * d; }
+  if (b.tex) { // textura fija al papel: no se borra aunque pases varias veces
+    const S = Math.ceil(r * 3) + 2, q = pad(S), ox = Math.round(cx - S / 2), oy = Math.round(cy - S / 2); q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, S, S);
+    put(q, st, t, cx - ox, cy - oy, r, p, ang); q.setTransform(1, 0, 0, 1, -ox, -oy); q.globalAlpha = 1; q.globalCompositeOperation = 'destination-in'; q.fillStyle = paper(q, b.tex); q.fillRect(ox, oy, S, S);
+    x.globalAlpha = 1; x.drawImage(q.canvas, 0, 0, S, S, ox, oy, S, S); return;
+  }
+  put(x, st, t, cx, cy, r, p, ang);
+}
+let padC = null; function pad(n) { if (!padC || padC.canvas.width < n) { const c = document.createElement('canvas'); c.width = c.height = n + 32; padC = c.getContext('2d'); } return padC; }
+let paperC = {}; function paper(x, tex) { if (paperC.tex !== tex) paperC = { tex, p: x.createPattern(grainPaper(tex), 'repeat') }; return paperC.p; }
+function put(x, st, t, cx, cy, r, p, ang) {
+  const b = st.b, tip = r > 30 ? t[0] : r > 9 ? t[1] : t[2]; x.save(); x.translate(cx, cy);
+  x.rotate((b.angle || 0) * 0.01745 + (b.follow ? ang : 0) + (b.spin ? (Math.random() - 0.5) * 6.2832 * b.spin / 100 : 0));
+  x.globalAlpha = (b.flow ?? 100) / 100 * alphaOf(st, p); const h = r * (b.flat ?? 100) / 100; x.drawImage(tip, -r, -h, r * 2, h * 2); x.restore();
+}
 
 // st: { b (pincel), color, size, erase, pSize, pOp }
 export function radius(st, p) {
@@ -61,6 +89,7 @@ export function dab(x, st, pt) {
   const r = radius(st, pt.p) * (st.erase ? 1.5 : 1);
   if (!st.erase && st.b.kind === 'grain') grain(x, st, pt.x, pt.y, r, pt.p);
   else if (!st.erase && st.b.kind === 'soft') soft(x, st, pt.x, pt.y, r, pt.p);
+  else if (!st.erase && st.b.kind === 'stamp') { st.rem = 0; if (!st.b.follow) stamp(x, st, pt.x, pt.y, r, pt.p, 0); }
   else if (!st.erase && st.b.kind === 'hard') { const s = Math.max(1, Math.round(r * 2)); x.fillRect(Math.round(pt.x - s / 2), Math.round(pt.y - s / 2), s, s); }
   else { x.globalAlpha = st.erase ? 1 : alphaOf(st, pt.p); x.beginPath(); x.arc(pt.x, pt.y, r, 0, 6.2832); x.fill(); }
   x.restore();
@@ -71,7 +100,11 @@ export function seg(x, st, a, b) {
   const dist = Math.hypot(b.x - a.x, b.y - a.y); if (dist < 0.01) return;
   x.save(); setInk(x, st);
   const kind = st.erase ? 'round' : st.b.kind;
-  if (kind === 'grain' || kind === 'soft' || kind === 'hard') {
+  if (kind === 'stamp') { // sellos a distancia pareja, aunque el trazo llegue en pedacitos
+    const ang = Math.atan2(b.y - a.y, b.x - a.x); let d = st.rem || 0;
+    while (d <= dist) { const t = d / dist, p = a.p + (b.p - a.p) * t, r = radius(st, p); stamp(x, st, a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, r, p, ang); d += Math.max(0.6, r * 2 * (st.b.space || 12) / 100); }
+    st.rem = d - dist;
+  } else if (kind === 'grain' || kind === 'soft' || kind === 'hard') {
     const r0 = radius(st, a.p);
     const step = kind === 'soft' ? Math.max(1, r0 * 0.25) : kind === 'hard' ? 1 : Math.max(0.6, r0 * 0.4);
     const n = Math.max(1, Math.ceil(dist / step));

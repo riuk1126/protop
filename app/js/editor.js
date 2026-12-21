@@ -1,11 +1,13 @@
 // Editor de Protop: lienzo, herramientas, papel cebolla, capas, línea de tiempo y X-Sheet
-import { $, esc, clamp, sleep, mk, ico, toast, modal, closeModal, confirmBox, promptBox, menu } from './ui.js';
+import { $, esc, clamp, sleep, mk, ico, toast, modal, closeModal, confirmBox, promptBox, menu, closeMenu } from './ui.js';
 import { BRUSHES, brushById, dab, seg, path as drawPath, preview as brushPreview } from './brushes.js';
 import { recognize, shapePoints, center as shapeCenter } from './shapes.js';
+import { customBrushes, deleteBrush, importBrushFile, saveBrushes, onBrushes } from './brushlib.js';
+import { brushEditor } from './brushedit.js';
+import { regions, readColors, matchColors } from './paint.js';
 import * as PR from './project.js';
 import { logoSVG } from './logo.js';
 import { S, applyLayout } from './settings.js';
-import { ACTIONS, stepFor, measure, ideas } from './guide.js';
 import { openExport } from './exporter.js';
 
 /* ============ estado ============ */
@@ -17,7 +19,7 @@ const T = Object.assign({
   straight: false, shapes: true, fillTol: 40, fillGap: 3, fillBehind: true, panel: 'cards', big: false, quality: '720',
   onion: { on: true, prev: [35, 20, 12, 8, 5], next: [30, 15, 8, 5, 3], prevOn: [1, 1, 0, 0, 0], nextOn: [1, 0, 0, 0, 0], linked: false },
   sketchOp: 35, sketchShow: true, fillSketch: false, stageBrush: { boceto: 'blue', linea: 'ink', color: 'marker' }, vecDetail: 2,
-  reg: false, guides: { thirds: false, grid: false, safe: false, center: false, pegs: false, gridN: 8 }, guia: true, flip: 0, wrap: false, loop: true, recent: ['#2b2a28', '#3b7ae6', '#e0483e'],
+  reg: false, guides: { thirds: false, grid: false, safe: false, center: false, pegs: false, gridN: 8 }, favs: ['pencil', 'nib', 'marker'], flip: 0, wrap: false, loop: true, recent: ['#2b2a28', '#3b7ae6', '#e0483e'],
 }, (() => { try { return JSON.parse(localStorage.getItem('protop-tools') || '{}'); } catch (e) { return {}; } })());
 const saveT = () => { try { localStorage.setItem('protop-tools', JSON.stringify(T)); } catch (e) {} };
 
@@ -153,7 +155,7 @@ export function refresh(opts = {}) {
   P.frame = clamp(P.frame, 0, len() + 50);
   renderLayers(); renderOnion(); renderOverlay(); counters();
   if (!opts.noPanel) renderPanel();
-  emptyHint(); renderGuia();
+  emptyHint();
 }
 function counters() {
   const c = cur(); $('fNum').textContent = P.frame + 1; $('fTot').textContent = len();
@@ -180,8 +182,9 @@ function hideHint() { const e = $('emptyHint'); if (!e.classList.contains('hide'
 const blankCache = new WeakMap();
 function isBlankQuick(c) {
   if (blankCache.has(c)) return blankCache.get(c);
-  const t = mk(48, 30).getContext('2d'); t.drawImage(c.c, 0, 0, 48, 30); const d = t.getImageData(0, 0, 48, 30).data;
-  let b = true; for (let i = 3; i < d.length; i += 4) if (d[i] > 8) { b = false; break; }
+  // mira todos los píxeles: achicando la imagen se perdían las líneas finas
+  const d = new Uint32Array(c.c.getContext('2d').getImageData(0, 0, c.c.width, c.c.height).data.buffer);
+  let b = true; for (let i = 0; i < d.length; i++) if (d[i] >>> 24 > 8) { b = false; break; }
   blankCache.set(c, b); return b;
 }
 
@@ -512,7 +515,7 @@ function endStroke(cancel) {
   if (cancel) { s.cel.c.getContext('2d').putImageData(s.base, 0, 0); undoS.pop(); updUndo(); sctx.clearRect(0, 0, P.w, P.h); return; }
   if (!s.erase) { const x = s.cel.c.getContext('2d'); x.save(); x.globalAlpha = opOf() / 100; x.drawImage(cStroke, 0, 0); x.restore(); }
   sctx.clearRect(0, 0, P.w, P.h);
-  touched(s.cel); emptyHint(); renderGuia();
+  touched(s.cel); emptyHint();
   if (!s.erase) { T.recent = [T.color, ...T.recent.filter((c) => c !== T.color)].slice(0, 10); saveT(); }
 }
 
@@ -562,20 +565,16 @@ function fillAt(w) {
 }
 // Sin capas: el bote mira las líneas (Línea y, si quieres, Boceto) y pinta en Color, por debajo de la línea
 function fillStage(w) {
-  const sx = Math.floor(w.x), sy = Math.floor(w.y); if (sx < 0 || sy < 0 || sx >= P.w || sy >= P.h) return;
-  const col = stageCel('color'); if (!col) return; const W = P.w, H = P.h;
-  const b = mk(W, H), bx = b.getContext('2d', { willReadFrequently: true });
-  const ln = stageCel('linea'); if (ln) bx.drawImage(ln.c, 0, 0);
-  const useSketch = T.fillSketch || !(ln && !isBlankQuick(ln));
-  if (useSketch) { const sk = PR.celAt(stageLayer('boceto'), P.frame); if (sk) bx.drawImage(sk.cel.c, 0, 0); }
-  const ld = bx.getImageData(0, 0, W, H).data; const aLim = 18 + T.fillTol * 0.6;
-  const bar = new Uint8Array(W * H); for (let k = 0, j = 3; k < W * H; k++, j += 4) if (ld[j] > aLim) bar[k] = 1;
-  if (bar[sy * W + sx]) return toast('Toca dentro de una zona, no sobre la línea');
+  const W = P.w, H = P.h; let sx = Math.floor(w.x), sy = Math.floor(w.y); if (sx < 0 || sy < 0 || sx >= W || sy >= H) return;
+  const col = stageCel('color'); if (!col) return; const bar = lineBar(cur().i);
+  if (bar[sy * W + sx]) { // cayó sobre la línea: busca la zona más cercana
+    let best = null; const m = Math.ceil(10 / Math.min(1, view.s)); for (let dy = -m; dy <= m; dy++) for (let dx = -m; dx <= m; dx++) { const x = sx + dx, y = sy + dy; if (x < 0 || y < 0 || x >= W || y >= H || bar[y * W + x]) continue; const d = dx * dx + dy * dy; if (!best || d < best[0]) best = [d, x, y]; }
+    if (!best) return toast('Toca dentro de una zona, no sobre la línea'); [, sx, sy] = best;
+  }
   const gap = T.fillGap | 0; let barG = gap > 0 ? dilate(bar, W, H, gap) : bar; if (barG[sy * W + sx]) barG = bar;
-  const reg = floodRegion(barG, W, H, sx, sy);
+  const mask = floodRegion(barG, W, H, sx, sy);
   // la zona real (sin pasar al otro lado de la línea) + debajo de la línea, para que no queden bordes blancos
-  const mask = reg;
-  if (gap > 0) { const reg2 = floodRegion(bar, W, H, sx, sy), near = dilate(reg, W, H, gap + 1); for (let k = 0; k < W * H; k++) if (reg2[k] && near[k]) mask[k] = 1; }
+  if (gap > 0) { const reg2 = floodRegion(bar, W, H, sx, sy), near = dilate(mask, W, H, gap + 1); for (let k = 0; k < W * H; k++) if (reg2[k] && near[k]) mask[k] = 1; }
   const under = dilate(mask, W, H, 2); for (let k = 0; k < W * H; k++) if (under[k] && bar[k]) mask[k] = 1;
   pushPx(col);
   const x = col.c.getContext('2d'), img = x.getImageData(0, 0, W, H), d = img.data;
@@ -584,6 +583,66 @@ function fillStage(w) {
   for (let k = 0, j = 0; k < W * H; k++, j += 4) { if (!mask[k]) continue; n++; const ba = d[j + 3] / 255, na = fa + ba * (1 - fa); for (let c = 0; c < 3; c++) d[j + c] = (fc[c] * fa + d[j + c] * ba * (1 - fa)) / (na || 1); d[j + 3] = na * 255; }
   if (!n) { undoS.pop(); updUndo(); return; }
   x.putImageData(img, 0, 0); touched(col); refresh({ noPanel: true });
+}
+// líneas del dibujo i que sirven de borde para el color
+function lineBar(i) {
+  const W = P.w, H = P.h, bx = mk(W, H).getContext('2d', { willReadFrequently: true }); const ln = stageLayer('linea').cels[i], sk = stageLayer('boceto').cels[i]; const hasLn = ln && !isBlankQuick(ln);
+  if (hasLn) bx.drawImage(ln.c, 0, 0); if (sk && (T.fillSketch || !hasLn)) bx.drawImage(sk.c, 0, 0);
+  const d = bx.getImageData(0, 0, W, H).data, lim = 18 + T.fillTol * 0.6, bar = new Uint8Array(W * H); for (let k = 0, j = 3; k < W * H; k++, j += 4) if (d[j] > lim) bar[k] = 1; return bar;
+}
+/* ---------- pintar los demás dibujos con los colores de este ---------- */
+// ¿tiene líneas el dibujo i?
+const inkOf = (i) => { const c = (isEt() ? ['boceto', 'linea'].map((k) => stageLayer(k)) : [AL()]).map((L) => L?.cels[i]).filter(Boolean); return c.length && !c.every(isBlankQuick) ? c.map((x) => x.c) : null; };
+function paintOthersBox() {
+  const c = cur(), CO = stageLayer('color'), N = CO.cels.length; if (!c) return;
+  if (!CO.cels[c.i] || isBlankQuick(CO.cels[c.i])) return toast('Primero pinta este dibujo. Después llevo sus colores a los demás.', 3500);
+  if (N < 2) return toast('Todavía no hay otros dibujos');
+  const b = modal(`<h2>Pintar los demás dibujos</h2><p>Lleva los colores del dibujo ${c.i + 1} a los otros, buscando las mismas zonas. Funciona mejor con líneas cerradas y dibujos parecidos entre sí. Se deshace con un solo toque.</p>
+    <label class="fld">¿Cuáles?<select id="poW">${c.i < N - 1 ? '<option value="next">Los que siguen</option>' : ''}<option value="all">Todos</option></select></label>
+    <label class="chk"><input type="checkbox" id="poR"> Reemplazar el color de los que ya están pintados</label>
+    <div class="bar hide" id="poB"><i></i></div><p class="small mute" id="poM" style="margin-top:8px"></p>
+    <div class="mbtns"><button data-close>Cancelar</button><button class="primary" id="poGo">${ico('fill')}Pintar</button></div>`);
+  b.querySelector('#poGo').onclick = async () => {
+    const all = $('poW').value === 'all', rep = $('poR').checked, src = c.i; const list = []; for (let i = src + 1; i < N; i++) list.push(i); if (all) for (let i = src - 1; i >= 0; i--) list.push(i);
+    b.querySelector('#poGo').disabled = true; b.querySelector('#poB').classList.remove('hide'); const W = P.w, H = P.h, gap = Math.max(1, T.fillGap | 0); stop(); commitFloat(); const made = []; let doubt = [];
+    const load = (i, g = gap) => { const bar = lineBar(i); return { gap: g,  bar, G: regions(dilate(bar, W, H, g), W, H) }; };
+    const px = (cel) => cel.c.getContext('2d').getImageData(0, 0, W, H).data;
+    const first = load(src); readColors(first.G, px(CO.cels[src])); const need = first.G.R.filter((r) => r && r.col).length; let prev = first;
+    for (let k = 0; k < list.length; k++) {
+      const i = list[k]; if (!document.body.contains(b)) return; // cancelado: no se cambió nada
+      $('poM').textContent = `Dibujo ${i + 1}…`; await sleep(0); if (i === src - 1) prev = first;
+      const old = CO.cels[i], own = old && !isBlankQuick(old); if (inkOf(i)) { let t = load(i);
+        if (own && !rep) { readColors(t.G, px(old)); prev = t; } else {
+          let n = matchColors(prev.G, prev.bar, t.G, t.bar);
+          for (const g of [gap + 3, gap + 7]) if (n < need) { const t2 = load(i, g), n2 = matchColors(prev.G, prev.bar, t2.G, t2.bar); if (n2 > n) { t = t2; n = n2; } } // líneas con huecos: prueba cerrándolas más
+          if (n < need) doubt.push(i + 1);
+          if (n >= need || n > 1) { const cel = PR.newCel(P); if (old) { cel.hold = old.hold; cel.label = old.label; } paintRegions(cel.c, t.G, t.bar, t.gap); cel._drawn = true; made.push([i, cel]); prev = t; } } }
+      b.querySelector('#poB i').style.width = (k + 1) / list.length * 100 + '%';
+    }
+    if (!document.body.contains(b)) return; closeModal(); if (!made.length) return toast(doubt.length ? 'No encontré las mismas zonas en los otros dibujos. Revisa que las líneas estén cerradas.' : 'Los demás dibujos ya tienen color', 3500);
+    pushStruct(); made.forEach(([i, cel]) => (CO.cels[i] = cel)); refresh(); dirty();
+    doubt.sort((x, y) => x - y); toast(`Pinté ${made.length} ${made.length === 1 ? 'dibujo' : 'dibujos'}.` + (doubt.length ? ` Revisa: ${doubt.slice(0, 8).join(', ')}${doubt.length > 8 ? '…' : ''} (les falta alguna zona)` : ''), 5000);
+  };
+}
+function paintRegions(cv, G, bar, gap) { // pinta cada zona y la hace crecer hasta quedar debajo de la línea
+  const { W, H } = G, own = new Int32Array(W * H); let edge = []; for (let k = 0; k < W * H; k++) { own[k] = G.lab[k]; if (own[k]) edge.push(k); }
+  const deep = new Uint8Array(W * H); for (let r = 0; r < gap + 3 && edge.length; r++) { const nx = []; for (const k of edge) { const x = k % W; for (const q of [x ? k - 1 : -1, x < W - 1 ? k + 1 : -1, k - W, k + W]) { if (q < 0 || q >= W * H || own[q]) continue; const dd = bar[q] ? deep[k] + 1 : 0; if (dd > 2 || (deep[k] && !bar[q])) continue; own[q] = own[k]; deep[q] = dd; nx.push(q); } } edge = nx; }
+  const im = new ImageData(W, H), d = im.data; for (let k = 0; k < W * H; k++) { const c = own[k] && G.R[own[k]].col; if (c) { d[k * 4] = c[0]; d[k * 4 + 1] = c[1]; d[k * 4 + 2] = c[2]; d[k * 4 + 3] = c[3]; } }
+  cv.getContext('2d').putImageData(im, 0, 0);
+}
+/* ---------- color rápido: arrastra el color y suéltalo en una zona ---------- */
+function dragColor(el) {
+  if (el.dataset.dc) return; el.dataset.dc = 1; el.style.touchAction = 'none'; let d = null, g = null, dropT = -1e9;
+  el.addEventListener('click', (e) => { if (performance.now() - dropT < 350) { e.stopImmediatePropagation(); e.preventDefault(); } }, true); // soltar el color no abre la paleta
+  el.addEventListener('pointerdown', (e) => { if (e.button) return; d = { x: e.clientX, y: e.clientY }; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointermove', (e) => {
+    if (!d) return; if (!g) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 10) return; g = document.createElement('div'); g.className = 'cdrop'; g.style.background = T.color; document.body.append(g); document.getElementById('popx')?.remove(); }
+    g.style.left = e.clientX + 'px'; g.style.top = e.clientY + 'px';
+  });
+  const end = (e) => { const was = g; d = null; g?.remove(); g = null; if (!was) return; dropT = performance.now();
+    if (e.type === 'pointercancel') return; const t = document.elementFromPoint(e.clientX, e.clientY); if (!t || !vp().contains(t) || t.closest('.sbar,.pcb,.stagebar,button')) return;
+    stop(); commitFloat(); fillAt(toWorld(e.clientX, e.clientY)); };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
 }
 function floodRegion(barG, W, H, sx, sy) {
   const reg = new Uint8Array(W * H); const st = [sx, sy];
@@ -792,7 +851,6 @@ export const api = { get P() { return P; }, composite, len, celAt: PR.celAt, sav
 function buildToolbar() {
   const set = (id, i, t) => { $(id).innerHTML = ico(i) + (t ? `<span>${t}</span>` : ''); };
   set('tFocus', 'focus'); set('tUndo', 'undo'); set('tRedo', 'redo'); set('tZOut', 'minus'); set('tZIn', 'plus'); set('tRot', 'rotate'); set('tMirror', 'mirror');
-  set('tGuia', 'bulb'); $('tGuia').onclick = toggleGuia;
   set('tOnion', 'onion'); set('tReg', 'target'); set('tPaper', 'paper'); set('tPen', 'pen'); set('tStraight', 'ruler', 'Recta'); set('tShapes', 'shapes', 'Formas');
   $('tFit').innerHTML = ico('fit') + '<span id="tZoomPct">100%</span>';
   $('tRotSel').innerHTML = Array.from({ length: 24 }, (_, i) => (i - 12) * 15).map((a) => `<option value="${a}">${a}°</option>`).join('');
@@ -801,7 +859,7 @@ function buildToolbar() {
   $('tSize').oninput = (e) => setSize(+e.target.value); $('tSizeN').onchange = (e) => setSize(+e.target.value || 1);
   $('tStraight').onclick = () => { T.straight = !T.straight; saveT(); syncTools(); };
   $('tShapes').onclick = () => { T.shapes = !T.shapes; saveT(); syncTools(); toast(T.shapes ? 'Formas activadas: al terminar un trazo, mantén el lápiz quieto y se vuelve una forma perfecta' : 'Formas desactivadas'); };
-  $('tBrushSel').onclick = (e) => brushPop(e.currentTarget); $('tColor').onclick = (e) => colorPop(e.currentTarget);
+  $('tBrushSel').onclick = (e) => brushPop(e.currentTarget); $('tColor').onclick = (e) => colorPop(e.currentTarget); dragColor($('tColor'));
   $('tZOut').onclick = () => zoomCenter(0.8); $('tZIn').onclick = () => zoomCenter(1.25); $('tFit').onclick = fit;
   $('tRot').onclick = () => rotateTo(view.r + 15); $('tRotSel').onchange = (e) => rotateTo(+e.target.value);
   $('tMirror').onclick = mirror;
@@ -814,8 +872,8 @@ function buildToolbar() {
 const TOOLS = [['brush', 'brush', 'Pinceles', 'B'], ['eraser', 'eraser', 'Borrador', 'E'], ['text', 'text', 'Texto', 'T'], ['fill', 'fill', 'Bote', 'G'], ['lassofill', 'lasso', 'Pintar zona', 'K'], ['lasso', 'lasso', 'Lazo', 'L'], ['pan', 'hand', 'Mover vista', 'H'], ['zoom', 'zoom', 'Zoom', 'Z'], ['transform', 'transform', 'Transformar', 'V'], ['picker', 'picker', 'Gotero', 'I']];
 function buildRail() {
   $('rail').innerHTML = TOOLS.map(([id, i, n, k]) => `<button data-tool="${id}" title="${n} (${k})">${ico(i)}<span>${n === 'Pintar zona' ? 'Zona' : n.split(' ')[0]}</span></button>`).join('') + `<button id="rVec" class="only-vec" title="Pasar el boceto a vector">${ico('pen')}<span>A vector</span></button><hr><button id="rBlank" title="Dibujo en blanco (N)">${ico('blank')}<span>Nuevo</span></button>`
-    + `<div class="rail-extra"><button class="swatch" id="rColor" title="Color"><i></i></button></div>`;
-  $('rColor').onclick = (e) => colorPop(e.currentTarget);
+    + `<div class="rail-extra"><button class="swatch" id="rColor" title="Color: toca para elegir, o arrástralo a una zona para pintarla"><i></i></button><div class="favs" id="rFavs"></div></div>`;
+  $('rColor').onclick = (e) => colorPop(e.currentTarget); dragColor($('rColor'));
   $('rail').onclick = (e) => {
     const b = e.target.closest('[data-tool]');
     if (b) { const t = b.dataset.tool; if (t === T.tool && (t === 'brush' || t === 'eraser' || t === 'fill')) return toolOptions(b, t); setTool(t); }
@@ -844,22 +902,21 @@ export function syncTools() {
   $('pFlip').textContent = T.flip ? `Flip ±${T.flip}` : 'Flip';
   $('pFlip').classList.toggle('on', !!T.flip);
   const z = $('tZoomPct'); if (z) z.textContent = Math.round(view.s * 100) + '%';
-  paintBars(); $('tGuia').classList.toggle('on', T.guia);
+  paintBars(); paintFavs();
   if ($('rColor')) { $('rColor').querySelector('i').style.background = $('tColor').querySelector('i').style.background; }
   $('tLayout').innerHTML = ico('screen') + '<span>Modo tablet</span>';
   buildSimpleBars();
 }
 // barras flotantes del Modo tablet
 function buildSimpleBars() {
-  const L = $('sbarL'), R = $('sbarR'); if (!L || L.dataset.ok) { if (L) { $('sbOnion')?.classList.toggle('on', T.onion.on); $('sbGuia')?.classList.toggle('on', T.guia); $('sbPro')?.classList.toggle('on', S.pro); $('sbPlay') && ($('sbPlay').innerHTML = ico(playing ? 'pause' : 'play')); } return; }
+  const L = $('sbarL'), R = $('sbarR'); if (!L || L.dataset.ok) { if (L) { $('sbOnion')?.classList.toggle('on', T.onion.on); $('sbPro')?.classList.toggle('on', S.pro); $('sbPlay') && ($('sbPlay').innerHTML = ico(playing ? 'pause' : 'play')); } return; }
   L.dataset.ok = 1;
   L.innerHTML = `<button class="logo-btn" id="sbHome" title="Proyectos">${logoSVG()}</button><button id="sbUndo" title="Deshacer">${ico('undo')}</button><button id="sbRedo" title="Rehacer">${ico('redo')}</button>`;
-  R.innerHTML = `<button id="sbPlay" title="Reproducir">${ico('play')}</button><button id="sbBrush" title="Pinceles">${ico('sliders')}</button><button id="sbOnion" title="Papel cebolla">${ico('onion')}</button><button id="sbGuia" title="Guía: qué podrías dibujar después">${ico('bulb')}</button><button id="sbGuides" title="Líneas de ayuda">${ico('target')}</button><button id="sbExport" title="Exportar">${ico('share')}</button><button id="sbPro" title="Mostrar u ocultar los botones Pro">PRO</button><button id="sbMore" title="Más">${ico('more')}</button>`;
+  R.innerHTML = `<button id="sbPlay" title="Reproducir">${ico('play')}</button><button id="sbBrush" title="Pinceles">${ico('sliders')}</button><button id="sbOnion" title="Papel cebolla">${ico('onion')}</button><button id="sbGuides" title="Líneas de ayuda">${ico('target')}</button><button id="sbExport" title="Exportar">${ico('share')}</button><button id="sbPro" title="Mostrar u ocultar los botones Pro">PRO</button><button id="sbMore" title="Más">${ico('more')}</button>`;
   $('sbHome').onclick = () => hooks.onHome?.(); $('sbUndo').onclick = undo; $('sbRedo').onclick = redo; $('sbPlay').onclick = () => { togglePlay(); buildSimpleBars(); };
   $('sbBrush').onclick = (e) => brushPop(e.currentTarget); $('sbOnion').onclick = (e) => onionPop(e.currentTarget); $('sbGuides').onclick = (e) => guidesPop(e.currentTarget);
-  $('sbExport').onclick = () => { commitFloat(); stop(); openExport(api); }; $('sbGuia').onclick = toggleGuia;
-  $('sbPro').onclick = () => { S.pro = !S.pro; S.save(); applyLayout(); syncTools(); renderPanel(); setTimeout(fit, 60); toast(S.pro ? 'Botones Pro activados' : 'Botones Pro ocultos'); };
-  $('sbGuia').classList.toggle('on', T.guia); $('sbPro').classList.toggle('on', S.pro); $('sbOnion').classList.toggle('on', T.onion.on);
+  $('sbExport').onclick = () => { commitFloat(); stop(); openExport(api); }; $('sbPro').onclick = () => { S.pro = !S.pro; S.save(); applyLayout(); syncTools(); renderPanel(); setTimeout(fit, 60); toast(S.pro ? 'Botones Pro activados' : 'Botones Pro ocultos'); };
+  $('sbPro').classList.toggle('on', S.pro); $('sbOnion').classList.toggle('on', T.onion.on);
   $('sbMore').onclick = (e) => menu(e.currentTarget, [
     { icon: 'fit', label: 'Ajustar a la pantalla', run: fit }, { icon: 'mirror', label: 'Espejo', run: mirror }, { icon: 'rotate', label: 'Enderezar el lienzo', run: () => rotateTo(0) },
     { icon: 'paper', label: 'Papel', run: () => paperPop($('sbMore')) }, { icon: 'import', label: 'Importar dibujos', run: importImages }, { icon: 'screen', label: 'Ver en pantalla completa', run: cine }, { icon: 'expand', label: 'Pasar a Modo estudio', run: () => hooks.onLayout?.('studio') },
@@ -903,31 +960,6 @@ function paintBars() {
   });
 }
 
-/* ---------- guía: dice qué podrías dibujar después (no dibuja nada) ---------- */
-const gLayer = () => (isEt() ? stageLayer('boceto') : AL());
-const inkOf = (i) => { const c = (isEt() ? ['boceto', 'linea'].map((k) => stageLayer(k)) : [AL()]).map((L) => L?.cels[i]).filter(Boolean); return c.length && !c.every(isBlankQuick) ? c.map((x) => x.c) : null; };
-const emptyAt = (i) => linked().every((L) => !L.cels[i] || isBlankQuick(L.cels[i]));
-function toggleGuia() { T.guia = !T.guia; saveT(); syncTools(); renderGuia(); if (T.guia && !$('emptyHint').classList.contains('hide')) toast('Haz tu primer dibujo y la guía te dirá qué puede seguir'); }
-function renderGuia() {
-  const g = $('guia'); if (!g) return; const c = cur(), N = AL().cels.length;
-  if (!T.guia || playing || !c || (N === 1 && emptyAt(0))) { g.classList.add('hide'); return; }
-  const empty = emptyAt(c.i), tgt = empty ? c.i : c.i + 1; let act = P.guide && ACTIONS[P.guide.a] ? P.guide : null;
-  const from = act ? Math.max(0, gLayer().cels.findIndex((x) => x.id === act.from)) : 0;
-  let st = act ? stepFor(act.a, tgt - from - 1) : null, idea = null;
-  const done = act && !st; if (!st) idea = done ? { t: `Terminaste: ${ACTIONS[act.a].n}`, d: 'Reproduce para revisarlo. Después puedes elegir otra acción para que siga.', list: [] }
-    : ((a, b) => ideas(a && measure(a, P.w, P.h), b && measure(b, P.w, P.h), P.w))(tgt > 1 ? inkOf(tgt - 2) : null, inkOf(tgt - 1)) || { t: 'Dibuja y te doy ideas', d: 'El dibujo anterior está vacío. Dibuja algo ahí, o elige una acción.', list: [] };
-  const hold = st ? Math.max(1, Math.round(st.h * P.fps / 24)) : 0; const own = AL().cels[c.i];
-  g.classList.remove('hide');
-  g.innerHTML = `<div class="gt"><small>${ico('bulb')}Dibujo ${tgt + 1}${act ? ' · ' + ACTIONS[act.a].n + (st ? ` ${st.i + 1} de ${st.N}` : '') : ' · ideas'}</small><h4>${esc((st || idea).t)}</h4>${st ? `<p>${esc(st.d)}</p><p><b>También puedes:</b> ${esc(st.o)}</p>` : idea.list.length ? `<ul>${idea.list.map(([a, b]) => `<li><b>${esc(a)}:</b> ${esc(b)}</li>`).join('')}</ul>` : `<p>${esc(idea.d)}</p>`}</div>
-    <div class="gb"><button id="gAct">${ico('film')}${act ? 'Cambiar acción' : 'Elegir acción'}</button>${st && empty && own.hold !== hold ? `<button id="gHold">Que dure ${hold} f</button>` : ''}${empty ? '' : `<button class="accent" id="gNext">${tgt < N ? `Ir al dibujo ${tgt + 1}` : `${ico('plus')}Dibujo ${tgt + 1}`}</button>`}</div>`;
-  if ($('gHold')) $('gHold').onclick = () => setHold(own, hold);
-  if ($('gNext')) $('gNext').onclick = () => { if (tgt < N) { goCel(tgt); refresh(); } else insertBlank(); };
-  if ($('gAct')) $('gAct').onclick = (e) => {
-    const p = pop(e.currentTarget, `<h3>¿Qué va a hacer?</h3><div class="gacts">${Object.entries(ACTIONS).map(([id, a]) => `<button data-a="${id}" class="${act?.a === id ? 'on' : ''}">${a.n}</button>`).join('')}<button data-a="" class="${act ? '' : 'on'}">Solo ideas</button></div><p class="mute small" style="margin:12px 0 0">Empieza a contar desde el dibujo ${Math.max(1, tgt)}.</p>`);
-    p.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => { p.remove(); const cel = gLayer().cels[Math.max(0, tgt - 1)]; P.guide = b.dataset.a && cel ? { a: b.dataset.a, from: cel.id } : null; dirty(); renderGuia(); }));
-  };
-}
-
 /* ---------- ventanitas de opciones ---------- */
 function pop(anchor, html, cls = '') {
   document.getElementById('popx')?.remove();
@@ -940,18 +972,45 @@ function pop(anchor, html, cls = '') {
   function out(e) { if (!p.contains(e.target) && e.target !== anchor && !anchor.contains(e.target)) { p.remove(); removeEventListener('pointerdown', out, true); } }
   return p;
 }
+// favoritos: a un toque, sin abrir la lista
+let favKey = '';
+function paintFavs(force) {
+  const list = (T.favs || []).map((id) => brushById(id)).filter((b, i) => b.id === T.favs[i]); const key = list.map((b) => b.id + (b.upd || '')).join() + T.color;
+  if (force || key !== favKey || !$('rFavs')?.childElementCount) { favKey = key;
+    for (const id of ['tFavs', 'rFavs']) { const el = $(id); if (!el) continue; el.innerHTML = list.map((b) => `<button data-fv="${esc(b.id)}" title="${esc(b.name)}"><canvas width="68" height="68"></canvas></button>`).join('');
+      el.querySelectorAll('button').forEach((e) => { const b = brushById(e.dataset.fv); brushPreview(e.firstChild, b, previewColor()); e.onclick = () => useBrush(b.id); }); } }
+  document.querySelectorAll('[data-fv]').forEach((e) => e.classList.toggle('on', T.tool === 'brush' && e.dataset.fv === T.brush));
+}
+const previewColor = () => (document.documentElement.dataset.theme === 'light' ? '#15162c' : '#E6ECEC');
+function useBrush(id) { T.brush = id; setTool('brush'); }
+function toggleFav(id) { const F = T.favs || (T.favs = []); const i = F.indexOf(id); if (i >= 0) F.splice(i, 1); else { if (F.length >= 6) { toast('Puedes tener hasta 6 favoritos. Quita uno primero.'); return; } F.push(id); } saveT(); paintFavs(true); }
+onBrushes(() => { if (P) { if (T.brush.startsWith('c_') && brushById(T.brush).id !== T.brush) T.brush = 'pencil'; syncTools(); paintFavs(true); const p = document.getElementById('popx'); if (p?.classList.contains('bpop')) p.redraw?.(); } });
 function brushPop(a) {
-  const stK = isEt() ? AL().kind : null, allB = !stK || T.allBrushes;
-  const list = allB ? BRUSHES : STAGE_BRUSH[stK].map(brushById);
-  const p = pop(a, `<h3>Pinceles${stK ? ` <small style="font-weight:400;color:var(--mute)">· ${STAGES.find((x) => x[0] === stK)[1]}</small>` : ''}</h3><div class="bgrid">${list.map((b) => `<button data-b="${b.id}" class="${b.id === T.brush && T.tool === 'brush' ? 'on' : ''}"><canvas width="120" height="30"></canvas>${esc(b.name)}</button>`).join('')}</div>
+  const stK = isEt() ? AL().kind : null, allB = !stK || T.allBrushes, mine = customBrushes();
+  const list = allB ? BRUSHES : STAGE_BRUSH[stK].map(brushById); const cell = (b) => `<div class="bcell"><button data-b="${esc(b.id)}" class="${b.id === T.brush && T.tool === 'brush' ? 'on' : ''}"><canvas width="120" height="30"></canvas><span>${esc(b.name)}</span></button><button class="bstar ${T.favs?.includes(b.id) ? 'fav' : ''}" data-s="${esc(b.id)}" title="Favorito" aria-label="Favorito: ${esc(b.name)}">${ico('star')}</button></div>`;
+  const p = pop(a, `<h3>Pinceles${stK ? ` <small style="font-weight:400;color:var(--mute)">· ${STAGES.find((x) => x[0] === stK)[1]}</small>` : ''}</h3><div class="bgrid">${list.map(cell).join('')}</div>
+    <h3 style="margin-top:14px">Mis pinceles</h3>${mine.length ? `<div class="bgrid">${mine.map(cell).join('')}</div>` : '<p class="mute small" style="margin:0">Crea el tuyo o importa los que ya usas en Procreate o Photoshop.</p>'}
+    ${mine.some((b) => b.id === T.brush) ? `<div class="row bown"><button class="sm" id="bpE">${ico('sliders')}Editar</button><button class="sm dangerTxt" id="bpD">${ico('trash')}Borrar «${esc(brush().name)}»</button></div>` : ''}
+    <div class="row bown"><button id="bpN">${ico('plus')}Crear pincel</button><button id="bpI">${ico('import')}Importar</button></div>
     <div class="lrow"><span>Suavizado</span><input type="range" id="bpM" min="0" max="95" value="${T.smooth}"><b id="bpMv">${T.smooth}</b></div>
     <label class="chk"><input type="checkbox" id="bpPs" ${T.pSize ? 'checked' : ''}> La presión cambia el grosor</label>
-    <label class="chk" style="margin-top:6px"><input type="checkbox" id="bpPo" ${T.pOp ? 'checked' : ''}> La presión cambia la intensidad</label>`);
-  p.querySelectorAll('[data-b]').forEach((b) => { brushPreview(b.querySelector('canvas'), brushById(b.dataset.b), T.color); b.onclick = () => { T.brush = b.dataset.b; setTool('brush'); p.remove(); }; });
+    <label class="chk" style="margin-top:6px"><input type="checkbox" id="bpPo" ${T.pOp ? 'checked' : ''}> La presión cambia la intensidad</label>`, 'bpop');
+  const again = () => { const y = p.scrollTop; p.remove(); brushPop(a); $('popx').scrollTop = y; }; p.redraw = again;
+  p.querySelectorAll('[data-b]').forEach((b) => { brushPreview(b.querySelector('canvas'), brushById(b.dataset.b), previewColor()); b.onclick = () => { if (T.brush === b.dataset.b && T.brush.startsWith('c_')) return; useBrush(b.dataset.b); if (b.dataset.b.startsWith('c_')) again(); else p.remove(); }; });
+  p.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { toggleFav(b.dataset.s); b.classList.toggle('fav', T.favs.includes(b.dataset.s)); }));
+  p.querySelector('#bpN').onclick = () => { p.remove(); newBrush(); }; p.querySelector('#bpI').onclick = () => { p.remove(); $('fBrush').click(); };
+  if (p.querySelector('#bpE')) { p.querySelector('#bpE').onclick = () => { p.remove(); brushEditor(brush(), { color: T.color, onSave: (id) => { useBrush(id); toast('Pincel guardado'); } }); };
+    p.querySelector('#bpD').onclick = () => { const b = brush(); p.remove(); confirmBox('¿Borrar el pincel?', `«${b.name}» se borra de la computadora y de la tablet. Tus dibujos no cambian.`, 'Borrar', () => { T.favs = (T.favs || []).filter((x) => x !== b.id); deleteBrush(b.id); saveT(); }); }; }
   p.querySelector('#bpM').oninput = (e) => { T.smooth = +e.target.value; saveT(); p.querySelector('#bpMv').textContent = e.target.value; };
   p.querySelector('#bpPs').onchange = (e) => { T.pSize = e.target.checked; saveT(); };
   p.querySelector('#bpPo').onchange = (e) => { T.pOp = e.target.checked; saveT(); };
-  if (stK) { const l = document.createElement('button'); l.className = 'link'; l.textContent = allB ? 'Ver solo los de esta pestaña' : 'Ver todos los pinceles'; l.onclick = () => { T.allBrushes = !allB; saveT(); p.remove(); brushPop(a); }; p.querySelector('.bgrid').after(l); }
+  if (stK) { const l = document.createElement('button'); l.className = 'link'; l.textContent = allB ? 'Ver solo los de esta pestaña' : 'Ver todos los pinceles'; l.onclick = () => { T.allBrushes = !allB; saveT(); again(); }; p.querySelector('.bgrid').after(l); }
+}
+function newBrush(o = {}) { brushEditor(o.name ? { name: o.name } : null, { color: T.color, image: o.image, onSave: (id) => { useBrush(id); toast('Pincel listo. Tócale la estrella para tenerlo a la mano.'); } }); }
+async function onBrushFiles(files) {
+  let n = 0, last = null; toast('Importando pinceles…');
+  for (const f of files) { try { const r = await importBrushFile(f); if (r.image) { if (files.length === 1) return newBrush({ name: r.name.slice(0, 28), image: r.image }); saveBrushes([last = { size: 24, op: 100, space: 12, flow: 100, flat: 100, id: 'c_' + Math.random().toString(36).slice(2, 12), name: r.name.slice(0, 28), tip: r.image.toDataURL('image/png') }]); n++; } else { saveBrushes(r.list); n += r.list.length; last = r.list[0]; } } catch (e) { console.warn(e); toast(e.message || 'No se pudo importar', 5000); if (files.length === 1) return; } }
+  if (n) { useBrush(last.id); toast(n === 1 ? 'Pincel importado' : `${n} pinceles importados. Están en «Mis pinceles».`, 3500); }
 }
 const PALETTE = ['#2b2a28', '#000000', '#5f6166', '#9ca0a6', '#ffffff', '#3b7ae6', '#4342FF', '#e0483e', '#FF405F', '#f08a24', '#f2c12e', '#3fae5b', '#16a6a0', '#8a4fd1', '#e86aa8', '#7a4a2a', '#d9b48f', '#1b2a4a'];
 function colorPop(a) {
@@ -1029,7 +1088,6 @@ function keys(e) {
   if (e.key === 'ArrowUp') return switchLayer(1);
   if (e.key === 'ArrowDown') return switchLayer(-1);
   if (k === 'o') { T.onion.on = !T.onion.on; saveT(); syncTools(); renderOnion(); return; }
-  if (k === 'j') return toggleGuia();
   if (k === 'n') return insertBlank();
   if (k === 'p') return togglePlay();
   if (k === 'f') { document.body.classList.toggle('focus'); setTimeout(fit, 30); return; }
@@ -1123,7 +1181,7 @@ function renderStageBar() {
   const k = AL().kind;
   document.body.dataset.stage = k;
   const extra = k === 'linea' ? `<button class="sm accent" id="sbVec" title="Convierte el boceto en líneas limpias">${ico('pen')}Pasar a vector</button>`
-    : k === 'color' ? `<label class="chk sm" title="El bote también respeta las líneas del boceto"><input type="checkbox" id="sbFS" ${T.fillSketch ? 'checked' : ''}> Bote usa el boceto</label>` : '';
+    : k === 'color' ? `<label class="chk sm" title="El bote también respeta las líneas del boceto"><input type="checkbox" id="sbFS" ${T.fillSketch ? 'checked' : ''}> Usar boceto</label><button class="sm accent" id="sbAll" title="Lleva estos colores a los otros dibujos">${ico('fill')}Pintar los demás</button>` : '';
   const key = k + '|' + T.sketchShow + '|' + T.sketchOp + '|' + T.fillSketch;
   if (bar.dataset.key === key) return; bar.dataset.key = key;
   bar.innerHTML = STAGES.map(([id, n, c]) => `<button class="st ${id === k ? 'on' : ''}" data-st="${id}"><i style="background:${c}"></i>${n}</button>`).join('')
@@ -1133,6 +1191,7 @@ function renderStageBar() {
   $('sbEye').onclick = () => { T.sketchShow = T.sketchShow === false; saveT(); renderLayers(); };
   $('sbOp').oninput = (e) => { T.sketchOp = +e.target.value; saveT(); T.sketchShow = true; renderLayers(); };
   if ($('sbVec')) $('sbVec').onclick = vectorizeBox;
+  if ($('sbAll')) $('sbAll').onclick = paintOthersBox;
   if ($('sbFS')) $('sbFS').onchange = (e) => { T.fillSketch = e.target.checked; saveT(); };
 }
 export function setStage(kind) {
@@ -1291,21 +1350,41 @@ function renderCards(body) {
     goCel(i); refresh();
   };
 }
-// mantener presionado (o clic derecho) un dibujo: sus opciones
+// mantener presionado (o clic derecho): opciones. Mantener y mover (o arrastrar con el mouse): cambiar el orden
 let heldT = false;
 function holdMenu(cards) {
-  let t = 0, x0 = 0, y0 = 0;
+  let t = 0, h = null; // h = tarjeta tomada
   const open = (i) => { heldT = true; navigator.vibrate?.(15); cardMenu(i); };
-  cards.onpointerdown = (e) => {
-    heldT = false; clearTimeout(t); const card = e.target.closest('.card'); if (!card || e.button || e.target.closest('.hold')) return;
-    x0 = e.clientX; y0 = e.clientY; t = setTimeout(() => open(+card.dataset.i), 420);
+  const quit = () => { clearTimeout(t); cancelAnimationFrame(h?.raf); cards.classList.remove('sorting'); cards.querySelectorAll('.card').forEach((c) => { c.style.transform = ''; c.classList.remove('lift'); }); h = null; };
+  const place = () => { // las demás tarjetas se corren para mostrar dónde va a caer
+    const cx = h.x + cards.scrollLeft; let at = 0; h.list.forEach((c) => { if (!h.grp.has(c.i) && c.mid < cx) at++; }); h.at = at; let k = 0;
+    h.list.forEach((c) => { if (h.grp.has(c.i)) { c.el.style.transform = `translateX(${cx - h.x0 + (h.grp.size > 1 ? h.home[c.i] : 0)}px) scale(1.04)`; return; } const slot = k >= at ? k + h.grp.size : k; c.el.style.transform = `translateX(${(slot - c.i) * h.step}px)`; k++; });
   };
-  cards.onpointermove = (e) => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 9) clearTimeout(t); };
-  cards.onpointerup = cards.onpointercancel = cards.onpointerleave = () => clearTimeout(t);
-  cards.oncontextmenu = (e) => { e.preventDefault(); clearTimeout(t); const card = e.target.closest('.card'); if (card && !heldT) { open(+card.dataset.i); heldT = false; } };
+  const start = (e) => {
+    closeMenu(); heldT = true; h.drag = true; cards.classList.add('sorting'); const els = [...cards.querySelectorAll('.card')]; h.list = els.map((el, i) => ({ el, i, mid: el.offsetLeft + el.offsetWidth / 2 })); h.step = els.length > 1 ? els[1].offsetLeft - els[0].offsetLeft : 0;
+    const cel = AL().cels[h.i]; h.grp = new Set(selMode && sel.has(cel) ? selIdx() : [h.i]); h.home = {}; [...h.grp].sort((a, b) => a - b).forEach((i, k) => (h.home[i] = (h.i + (k - [...h.grp].filter((q) => q < h.i).length) - i) * h.step)); h.x0 = h.sx + h.scroll; h.list.forEach((c) => c.el.classList.toggle('lift', h.grp.has(c.i))); try { cards.setPointerCapture(e.pointerId); } catch (x) {}
+    const roll = () => { if (!h) return; const r = cards.getBoundingClientRect(), v = h.x < r.left + 50 ? -9 : h.x > r.right - 50 ? 9 : 0; if (v) { cards.scrollLeft += v; place(); } h.raf = requestAnimationFrame(roll); }; roll();
+  };
+  cards.onpointerdown = (e) => {
+    heldT = false; quit(); const card = e.target.closest('.card'); if (!card || e.button || e.target.closest('.hold')) return;
+    h = { i: +card.dataset.i, sx: e.clientX, sy: e.clientY, x: e.clientX, scroll: cards.scrollLeft, mouse: e.pointerType === 'mouse', ready: false }; t = setTimeout(() => { if (h) { h.ready = true; open(h.i); } }, 420);
+  };
+  cards.onpointermove = (e) => {
+    if (!h) return; h.x = e.clientX; const far = Math.hypot(e.clientX - h.sx, e.clientY - h.sy) > 9;
+    if (!h.drag) { if (!far) return; clearTimeout(t); if (!h.ready && !h.mouse) { h = null; return; } start(e); } place();
+  };
+  cards.onpointerup = () => { const g = h; if (!g?.drag) { clearTimeout(t); h = null; return; } const idx = [...g.grp].sort((a, b) => a - b), at = g.at ?? g.i; quit(); reorder(idx, at); };
+  cards.onpointercancel = quit;
+  cards.addEventListener('touchmove', (e) => { if (h && h.ready) e.preventDefault(); }, { passive: false }); // ya tomada: el dedo mueve la tarjeta, no la lista
+  cards.oncontextmenu = (e) => { e.preventDefault(); if (h?.drag) return; clearTimeout(t); const card = e.target.closest('.card'); if (card && !heldT) { open(+card.dataset.i); heldT = false; } };
+}
+function reorder(idx, at) {
+  if (idx.every((v, k) => v === at + k)) return; if (lockedMsg()) return; const g = new Set(idx), first = AL().cels[idx[0]]; pushStruct();
+  linked().forEach((L) => { const mv = idx.map((i) => L.cels[i]).filter(Boolean), rest = L.cels.filter((_, i) => !g.has(i)); rest.splice(at, 0, ...mv); L.cels = rest; });
+  goCel(AL().cels.indexOf(first)); refresh(); dirty();
 }
 function cardMenu(i) {
-  stop(); commitFloat(); if (!(selMode && sel.has(AL().cels[i]))) sel.clear(); goCel(i); refresh();
+  stop(); commitFloat(); if (selMode && !sel.has(AL().cels[i])) sel.add(AL().cels[i]); goCel(i); refresh({ noPanel: true }); markPanel(); // sin redibujar las tarjetas: el dedo sigue encima
   const a = document.querySelector(`.card[data-i="${i}"]`); if (!a) return; const n = selIdx().length, N = AL().cels.length;
   menu(a, [
     { icon: 'dup', label: 'Duplicar', run: duplicateCel },
@@ -1381,7 +1460,7 @@ function play() {
   $('pPlay').innerHTML = ico('pause'); $('pPlay').title = 'Pausa (Espacio)'; if ($('sbPlay')) $('sbPlay').innerHTML = ico('pause');
   const q = T.quality === '1' ? 1 : Math.min(1, +T.quality / P.h);
   cPlay.width = Math.round(P.w * q); cPlay.height = Math.round(P.h * q); cPlay.classList.remove('hide');
-  const ctx = cPlay.getContext('2d'); renderOnion(); renderGuia(); $('emptyHint').classList.add('hide');
+  const ctx = cPlay.getContext('2d'); renderOnion(); $('emptyHint').classList.add('hide');
   const [a, b] = range(); let f = P.frame >= a && P.frame <= b ? P.frame : a; const n = b - a + 1;
   const t0 = performance.now() - (f - a) * 1000 / P.fps; let last = -1;
   const tick = (now) => {
@@ -1467,6 +1546,7 @@ function placeImageAny(cnv, src, f) { if (src instanceof HTMLVideoElement) { con
 export function bindFileInputs() {
   $('fImgs').onchange = (e) => { const f = [...e.target.files]; e.target.value = ''; onImages(f); };
   $('fImg1').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; onReplace(f); };
+  $('fBrush').onchange = (e) => { const f = [...e.target.files]; e.target.value = ''; if (f.length) onBrushFiles(f); };
   $('fVideo').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; onVideo(f); };
 }
 export { placeImageAny };

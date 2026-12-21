@@ -92,6 +92,7 @@
     <button id="tStraight" class="tb" title="Líneas rectas (mantén Shift)"></button>
     <button id="tShapes" class="tb" title="Mantén al final del trazo para hacer una forma perfecta"></button>
     <button id="tBrushSel" class="tb" title="Pinceles"></button>
+    <div class="favs" id="tFavs"></div>
     <button id="tColor" class="swatch" title="Color"><i></i></button>
     <div class="vsep"></div>
     <button class="ib" id="tZOut" title="Alejar"></button>
@@ -102,7 +103,6 @@
     <button class="ib" id="tMirror" title="Espejo (ver al revés)"></button>
     <div class="vsep"></div>
     <button class="ib" id="tOnion" title="Papel cebolla (O)"></button>
-    <button class="ib" id="tGuia" title="Guía: qué podrías dibujar después (J)"></button>
     <button class="ib" id="tReg" title="Guías: regla de los tercios, cuadrícula, zona segura"></button>
     <button class="ib" id="tPaper" title="Papel"></button>
     <button class="ib" id="tPen" title="Solo lápiz: los dedos mueven y hacen zoom"></button>
@@ -162,13 +162,14 @@
       <button class="ib" id="pHide" title="Ocultar panel"></button>
     </div>
     <div class="celbar" id="celBar"></div>
-    <div class="pbw"><div class="panelbody" id="panelBody"></div><div class="guia hide" id="guia"></div></div>
+    <div class="panelbody" id="panelBody"></div>
     <div class="flipbar"><span>Pasar dibujos</span><input type="range" id="flipSlider" min="0" max="0" value="0" aria-label="Pasar dibujos"><b id="flipInfo">1 / 1</b></div>
   </footer>
 </section>
 
 <input type="file" id="fImgs" accept="image/*" multiple hidden>
 <input type="file" id="fImg1" accept="image/*" hidden>
+<input type="file" id="fBrush" multiple hidden>
 <input type="file" id="fVideo" accept="video/*" hidden>
 <input type="file" id="fProj" accept=".protop,.zip,application/zip" hidden>
 <div id="toast"></div>

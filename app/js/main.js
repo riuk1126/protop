@@ -183,19 +183,21 @@ function help() {
     <kbd>Presión</kbd><span>Funciona con el lápiz de la tablet y con tabletas gráficas (Wacom, Huion, XP-Pen). Ajusta la sensibilidad en Ajustes.</span></div>
     <h3>Sin capas: Boceto → Vector → Color</h3>
     <p>Cada dibujo tiene tres pestañas que van siempre juntas. Bocetea en <b>Boceto</b>; en <b>Vector</b> toca <b>Pasar a vector</b> para limpiar el boceto o repásalo con tinta; en <b>Color</b> usa el <b>Bote</b> o <b>Pintar zona</b> para colorear sin tapar la línea. El boceto se ve suave debajo y puedes ocultarlo con el ojo.</p>
-    <h3>Guía de movimiento</h3>
-    <p>El botón del foco te <b>dice</b> qué podrías dibujar después; no dibuja nada. Elige una acción (salto, caminata, golpe…) y va pose por pose, o déjala en «Solo ideas» y compara tus dos últimos dibujos.</p>
     <h3>Tamaño y opacidad</h3>
     <p>Sube o baja las barras del costado. Sin soltar, aleja el dedo hacia un lado para ajustar más fino.</p>
+    <h3>Color rápido</h3>
+    <p>Arrastra el círculo de color y suéltalo dentro de una zona para pintarla. En la pestaña Color, <b>Pintar los demás</b> lleva esos colores a los otros dibujos.</p>
+    <h3>Tus pinceles</h3>
+    <p>Toca el pincel dos veces para abrir la lista. La estrella lo pone en favoritos; <b>Crear pincel</b> e <b>Importar</b> agregan los tuyos (.brush y .brushset de Procreate, .abr de Photoshop o una imagen). Se sincronizan con tu cuenta.</p>
     <h3>Opciones de un dibujo</h3>
-    <p>Mantén presionado un dibujo abajo (o clic derecho): duplicar, mover, copiar, elegir varios o eliminar.</p>
+    <p>Mantén presionado un dibujo abajo (o clic derecho): duplicar, mover, copiar, elegir varios o eliminar. Mantén y mueve para cambiar el orden; con el mouse, solo arrástralo.</p>
     <h3>Pantalla</h3>
     <p><b>Modo tablet</b>: lienzo grande, herramientas al costado y la animación pequeña abajo. <b>Modo estudio</b>: todas las herramientas a la vista. El botón <b>PRO</b> del Modo tablet muestra las herramientas del estudio sin salir. Cambia de modo en Ajustes.</p>
     <h3>Atajos de teclado</h3>
     <div class="kbd"><kbd>B · E · G · K · L · T</kbd><span>Pincel, borrador, bote, pintar zona, lazo, texto</span><kbd>V · H · Z · I</kbd><span>Transformar, mover vista, zoom, gotero</span>
     <kbd>, .  ← →</kbd><span>Dibujo anterior / siguiente</span><kbd>↑ ↓</kbd><span>Cambiar de pestaña (Boceto, Vector, Color)</span>
     <kbd>Espacio</kbd><span>Mantén para mover la vista · Shift+Espacio o P: reproducir</span><kbd>N</kbd><span>Dibujo en blanco</span>
-    <kbd>O</kbd><span>Papel cebolla</span><kbd>J</kbd><span>Guía</span><kbd>Shift</kbd><span>Mientras dibujas: línea recta</span><kbd>[ ]</kbd><span>Tamaño del pincel</span>
+    <kbd>O</kbd><span>Papel cebolla</span><kbd>Shift</kbd><span>Mientras dibujas: línea recta</span><kbd>[ ]</kbd><span>Tamaño del pincel</span>
     <kbd>R · M · 0</kbd><span>Girar, espejo, ajustar a pantalla</span><kbd>F</kbd><span>Modo enfoque</span>
     <kbd>Ctrl+Z / Ctrl+Y</kbd><span>Deshacer / rehacer</span><kbd>Ctrl+C / Ctrl+V</kbd><span>Copiar / pegar dibujos o recortes</span><kbd>Ctrl+D</kbd><span>Duplicar dibujo</span><kbd>Ctrl+S</kbd><span>Guardar</span><kbd>Ctrl+E</kbd><span>Exportar</span></div>
     <h3>Cómo funciona el tiempo</h3>

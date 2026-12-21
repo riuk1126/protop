@@ -3,6 +3,7 @@
 // En el servidor: tabla protop_proyectos (una fila por proyecto) y carpeta privada protop/<correo>/<proyecto>/c/<dibujo>.png
 import * as auth from './auth.js';
 import * as store from './store.js';
+import { mergeBrushes } from './brushlib.js';
 
 const SB_URL = 'https://yaeqxcwvlsnzqcqldktu.supabase.co';
 const SB_KEY = 'sb_publishable_vaojAI6KzIL0SYFPBtJcCA_p0Hgzziz';
@@ -98,6 +99,7 @@ export async function syncAll() {
       setState('syncing', `Subiendo «${L.name}»…`);
       await push(owner, L.id, R); changed = true;
     }
+    await syncBrushes(owner);
     setState('ok', 'Todo sincronizado');
   } catch (e) {
     if (e.offline) setState('offline'); else if (e.noSession) setState('nosession'); else { console.error(e); setState('error', e.message); }
@@ -106,6 +108,14 @@ export async function syncAll() {
     if (changed) window.dispatchEvent(new CustomEvent('protop:synced'));
     if (again) { again = false; kick(1000); }
   }
+}
+
+// pinceles propios: un solo archivo por cuenta; de cada pincel gana el cambio más reciente
+async function syncBrushes(owner) {
+  const file = owner + '/_pinceles/pinceles.json'; let remote = [];
+  try { remote = JSON.parse(await (await download(file)).text()); } catch (e) { if (![400, 404].includes(e.status)) throw e; }
+  const r = mergeBrushes(remote);
+  if (r.upload && r.list.length) await upload(file, new Blob([JSON.stringify(r.list)]), 'application/json');
 }
 
 async function removeLocal(id) {
@@ -165,6 +175,7 @@ async function push(owner, id, R) {
 
 // eventos: guardar, borrar, volver internet
 addEventListener('protop:saved', () => kick(4000));
+addEventListener('protop:brushes', () => kick(3000));
 addEventListener('protop:deleted', (e) => markDeleted(e.detail.owner, e.detail.id));
 addEventListener('online', () => kick(1500));
 addEventListener('offline', () => setState('offline'));
