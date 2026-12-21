@@ -7,4 +7,6 @@ if (!S.v2) { S.twoFingerRotate = true; S.autoPalm = true; S.v2 = true; S.save();
 // Modo tablet (lienzo grande) en Android y pantallas táctiles chicas; Modo estudio en la computadora
 if (!S.layout) S.layout = (window.Capacitor || (matchMedia('(pointer: coarse)').matches && !window.protopNative)) ? 'tablet' : 'studio';
 export function applyTheme() { document.documentElement.dataset.theme = S.theme; }
-export function applyLayout() { document.body.classList.toggle('simple', S.layout === 'tablet'); document.body.classList.toggle('pro', S.layout === 'tablet' && !!S.pro); document.body.classList.toggle('lefty', !!S.lefty); }
+// en una tablet la parte de abajo siempre es compacta, en cualquier modo
+export const isTablet = !!window.Capacitor || (matchMedia('(pointer: coarse)').matches && !window.protopNative);
+export function applyLayout() { document.body.classList.toggle('compact', isTablet || S.layout === 'tablet'); document.body.classList.toggle('simple', S.layout === 'tablet'); document.body.classList.toggle('pro', S.layout === 'tablet' && !!S.pro); document.body.classList.toggle('lefty', !!S.lefty); }

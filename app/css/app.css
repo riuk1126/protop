@@ -300,7 +300,6 @@ body.simple .ed-bottom{max-height:none}
 body.simple .trans{padding:4px 8px;gap:4px}
 body.simple #pIn,body.simple #pOut,body.simple .seg:first-child,body.simple #pQuality,body.simple #pFlip,body.simple .trans .chk,body.simple .views,body.simple #pExpand{display:none}
 body.simple .play{width:40px;height:40px}
-body.simple .panelbody{height:128px}
 body.simple body.simple .vp-tag{display:none}
 body.simple.focus .sbar,body.simple.focus .stagebar{display:none}
 
@@ -355,7 +354,6 @@ body.cine .pcb,body.cine .sbar{display:none!important}
 
 /* ===== botones Pro dentro del Modo tablet ===== */
 #sbPro{font-size:12px;font-weight:700;letter-spacing:.03em;padding:0!important}
-body.simple.picking .celbar,body.simple.pro .celbar{display:flex}
 body.simple.pro:not(.focus):not(.cine) .ed-tools{display:flex;justify-content:safe center}
 body.simple.pro:not(.focus):not(.cine) #editor{grid-template-rows:auto minmax(0,1fr) auto}
 body.simple.pro :is(#tFocus,#tUndo,#tRedo,#tSize,#tSizeN,#tBrushSel,#tColor,#tOnion,#tReg,#tLayout,.ed-tools .lbl,.ed-tools .vsep){display:none}
@@ -364,7 +362,6 @@ body.simple.pro .trans .seg:first-child,body.simple.pro .views{display:flex}
 body.simple.pro #pQuality{display:block}
 body.simple.pro .ed-tools .tb span{display:inline}
 body.simple.pro .ed-tools .tb{width:auto;padding:0 12px}
-body.simple .celbar button{min-height:40px}
 
 /* ===== favoritos, mis pinceles y creador ===== */
 .favs{display:flex;gap:5px}
@@ -401,10 +398,10 @@ body.simple .stagebar{max-width:calc(100% - 390px)}
 .ed-bottom:not(.big) .panelbody.mini .card{width:100px;border-radius:9px}
 .ed-bottom:not(.big) .panelbody.mini .addcard{width:72px;font-size:11px;border-radius:9px;gap:3px;min-height:0;padding:0 4px}
 .ed-bottom:not(.big) .panelbody.mini .addcard .i{width:18px;height:18px}
-body.simple .ed-bottom:not(.big) .panelbody.mini{height:62px}
-body.simple .ed-bottom:not(.big) .panelbody.mini .cards{gap:5px;padding:5px 8px}
-body.simple .ed-bottom:not(.big) .panelbody.mini .card{width:78px;border-radius:8px}
-body.simple .ed-bottom:not(.big) .panelbody.mini .addcard{width:66px;font-size:10.5px}
+body.compact .ed-bottom:not(.big) .panelbody.mini{height:62px}
+body.compact .ed-bottom:not(.big) .panelbody.mini .cards{gap:5px;padding:5px 8px}
+body.compact .ed-bottom:not(.big) .panelbody.mini .card{width:78px;border-radius:8px}
+body.compact .ed-bottom:not(.big) .panelbody.mini .addcard{width:66px;font-size:10.5px}
 .panelbody.mini .card canvas{height:100%;aspect-ratio:auto;object-fit:cover}
 .panelbody.mini .card .num{left:4px;top:3px;font-size:10px;padding:0 4px}
 .card .dur{position:absolute;right:3px;bottom:3px;font-size:10px;font-weight:700;line-height:1.35;color:#fff;background:#15162cd9;border-radius:5px;padding:0 5px}
@@ -412,3 +409,19 @@ body.simple .ed-bottom:not(.big) .panelbody.mini .addcard{width:66px;font-size:1
 .pdur button{width:38px;min-height:36px;padding:0;border:0;background:transparent;border-radius:50%;font-size:19px}
 .pdur b{min-width:34px;text-align:center;font-size:14px;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums}
 .pdur.off{opacity:.4;pointer-events:none}
+
+/* ===== tablet: abajo solo la barra de reproducción y los dibujos, en cualquier modo ===== */
+.ppick{display:none;align-items:center;gap:6px}
+.ppick b{font-size:13px;font-weight:600;white-space:nowrap}
+.ppick #pkDel{color:var(--red)}
+body.compact.picking .ppick{display:flex}
+body.compact.picking .pdur{display:none}
+body.compact .celbar,body.compact .flipbar,body.compact #pExpand{display:none!important}
+body.compact .ed-bottom{max-height:none}
+body.compact .panelbody:not(.mini){height:112px}
+body.compact .trans{padding:3px 8px;gap:5px}
+body.compact .trans :is(button,select){min-height:36px}
+body.compact .trans .ib{width:38px;min-width:38px;height:36px}
+body.compact .transport{padding:1px}
+body.compact .transport .play{width:38px;height:38px;min-height:38px}
+body.compact .pdur{padding:0}

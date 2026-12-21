@@ -60,7 +60,7 @@ export function openEditor(project, h) {
   buildToolbar(); buildRail(); buildBars(); syncTools();
   $('pFps').value = String(P.fps); if ($('pFps').value !== String(P.fps)) { $('pFps').add(new Option(P.fps + ' fps', P.fps)); $('pFps').value = String(P.fps); }
   $('pQuality').value = T.quality;
-  setPanel(T.panel); $('bottom').classList.toggle('big', !!T.big);
+  setPanel(T.panel); $('bottom').classList.toggle('big', !!T.big && !document.body.classList.contains('compact'));
   renderPaper(); refresh(); requestAnimationFrame(fit); updUndo(); setSaved('Guardado');
 }
 export function closeEditor() { stop(); commitFloat(); clearTimeout(saveTimer); return saveNow(); }
@@ -818,6 +818,8 @@ function setupOnce() {
   $('pWrap').onchange = (e) => { T.wrap = e.target.checked; saveT(); renderOnion(); };
   document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => setPanel(b.dataset.view)));
   $('pExpand').onclick = () => { T.big = !T.big; saveT(); $('bottom').classList.toggle('big', T.big); $('bottom').classList.remove('min'); };
+  $('pkDel').innerHTML = ico('trash'); $('pkDel').onclick = () => { if (sel.size) { deleteCels(); selMode = false; sel.clear(); renderPanel(); } };
+  $('pkOk').onclick = () => { selMode = false; sel.clear(); renderPanel(); };
   $('pHide').onclick = () => { $('bottom').classList.toggle('min'); setTimeout(fit, 30); };
   $('flipSlider').oninput = (e) => { stop(); commitFloat(); P.frame = +e.target.value; refresh({ noPanel: true }); markPanel(); };
   const dur = (n) => { const c = cur(); if (c) { const cel = AL().cels[c.i]; stop(); setHold(cel, cel.hold + n); } };
@@ -1319,7 +1321,8 @@ function renderCelbar() {
 }
 export function renderPanel() {
   if (!P) return; renderCelbar(); const body = $('panelBody');
-  document.body.classList.toggle('picking', selMode);
+  document.body.classList.toggle('picking', selMode); $('pkN').textContent = sel.size ? sel.size + (sel.size === 1 ? ' elegido' : ' elegidos') : 'Toca los dibujos';
+  $('bottom').classList.toggle('big', !!T.big && !document.body.classList.contains('compact'));
   const mini = (document.body.classList.contains('simple') && !S.pro) || !['timeline', 'xsheet'].includes(T.panel);
   if (body.classList.contains('mini') !== mini) { body.classList.toggle('mini', mini); setTimeout(fit, 0); }
   if (document.body.classList.contains('simple') && !S.pro) return renderCards(body);
@@ -1396,6 +1399,8 @@ function cardMenu(i) {
     { icon: 'next', label: 'Mover después', disabled: i >= N - 1, run: () => moveCel(1) },
     { icon: 'copy', label: 'Copiar', run: copyCels }, { icon: 'paste', label: 'Pegar después', disabled: !clip, run: pasteCels },
     { icon: 'select', label: 'Elegir varios', run: () => { selMode = true; sel = new Set([AL().cels[i]]); renderPanel(); } },
+    { icon: 'tag', label: 'Etiqueta de color', run: () => labelCels(document.querySelector('.card.cur') || $('pDur')) },
+    { icon: 'replace', label: 'Reemplazar por imagen…', run: replaceDrawing }, { icon: 'clear', label: 'Limpiar dibujo', run: clearDrawing },
     '-',
     { icon: 'trash', label: n > 1 ? `Eliminar los ${n} elegidos` : 'Eliminar dibujo', danger: true, run: deleteCels },
   ]);
