@@ -878,7 +878,7 @@ function buildToolbar() {
 const TOOLS = [['brush', 'brush', 'Pinceles', 'B'], ['eraser', 'eraser', 'Borrador', 'E'], ['text', 'text', 'Texto', 'T'], ['fill', 'fill', 'Bote', 'G'], ['lassofill', 'lasso', 'Pintar zona', 'K'], ['lasso', 'lasso', 'Lazo', 'L'], ['pan', 'hand', 'Mover vista', 'H'], ['zoom', 'zoom', 'Zoom', 'Z'], ['transform', 'transform', 'Transformar', 'V'], ['picker', 'picker', 'Gotero', 'I']];
 function buildRail() {
   $('rail').innerHTML = TOOLS.map(([id, i, n, k]) => `<button data-tool="${id}" title="${n} (${k})">${ico(i)}<span>${n === 'Pintar zona' ? 'Zona' : n.split(' ')[0]}</span></button>`).join('') + `<button id="rVec" class="only-vec" title="Pasar el boceto a vector">${ico('pen')}<span>A vector</span></button><hr><button id="rBlank" title="Dibujo en blanco (N)">${ico('blank')}<span>Nuevo</span></button>`
-    + `<div class="rail-extra"><button class="swatch" id="rColor" title="Color: toca para elegir, o arrástralo a una zona para pintarla"><i></i></button><div class="favs" id="rFavs"></div></div>`;
+    + `<div class="rail-extra"><button class="swatch" id="rColor" title="Color: toca para elegir, o arrástralo a una zona para pintarla"><i></i></button></div>`;
   $('rColor').onclick = (e) => colorPop(e.currentTarget); dragColor($('rColor'));
   $('rail').onclick = (e) => {
     const b = e.target.closest('[data-tool]');
@@ -908,7 +908,7 @@ export function syncTools() {
   $('pFlip').textContent = T.flip ? `Flip ±${T.flip}` : 'Flip';
   $('pFlip').classList.toggle('on', !!T.flip);
   const z = $('tZoomPct'); if (z) z.textContent = Math.round(view.s * 100) + '%';
-  paintBars(); paintFavs();
+  paintBars();
   if ($('rColor')) { $('rColor').querySelector('i').style.background = $('tColor').querySelector('i').style.background; }
   $('tLayout').innerHTML = ico('screen') + '<span>Modo tablet</span>';
   buildSimpleBars();
@@ -978,23 +978,15 @@ function pop(anchor, html, cls = '') {
   function out(e) { if (!p.contains(e.target) && e.target !== anchor && !anchor.contains(e.target)) { p.remove(); removeEventListener('pointerdown', out, true); } }
   return p;
 }
-// favoritos: a un toque, sin abrir la lista
-let favKey = '';
-function paintFavs(force) {
-  const list = (T.favs || []).map((id) => brushById(id)).filter((b, i) => b.id === T.favs[i]); const key = list.map((b) => b.id + (b.upd || '')).join() + T.color;
-  if (force || key !== favKey || !$('rFavs')?.childElementCount) { favKey = key;
-    for (const id of ['tFavs', 'rFavs']) { const el = $(id); if (!el) continue; el.innerHTML = list.map((b) => `<button data-fv="${esc(b.id)}" title="${esc(b.name)}"><canvas width="68" height="68"></canvas></button>`).join('');
-      el.querySelectorAll('button').forEach((e) => { const b = brushById(e.dataset.fv); brushPreview(e.firstChild, b, previewColor()); e.onclick = () => useBrush(b.id); }); } }
-  document.querySelectorAll('[data-fv]').forEach((e) => e.classList.toggle('on', T.tool === 'brush' && e.dataset.fv === T.brush));
-}
 const previewColor = () => (document.documentElement.dataset.theme === 'light' ? '#15162c' : '#E6ECEC');
 function useBrush(id) { T.brush = id; setTool('brush'); }
-function toggleFav(id) { const F = T.favs || (T.favs = []); const i = F.indexOf(id); if (i >= 0) F.splice(i, 1); else { if (F.length >= 6) { toast('Puedes tener hasta 6 favoritos. Quita uno primero.'); return; } F.push(id); } saveT(); paintFavs(true); }
-onBrushes(() => { if (P) { if (T.brush.startsWith('c_') && brushById(T.brush).id !== T.brush) T.brush = 'pencil'; syncTools(); paintFavs(true); const p = document.getElementById('popx'); if (p?.classList.contains('bpop')) p.redraw?.(); } });
+function toggleFav(id) { const F = T.favs || (T.favs = []); const i = F.indexOf(id); if (i >= 0) F.splice(i, 1); else F.push(id); saveT(); }
+onBrushes(() => { if (P) { if (T.brush.startsWith('c_') && brushById(T.brush).id !== T.brush) T.brush = 'pencil'; syncTools(); const p = document.getElementById('popx'); if (p?.classList.contains('bpop')) p.redraw?.(); } });
 function brushPop(a) {
   const stK = isEt() ? AL().kind : null, allB = !stK || T.allBrushes, mine = customBrushes();
   const list = allB ? BRUSHES : STAGE_BRUSH[stK].map(brushById); const cell = (b) => `<div class="bcell"><button data-b="${esc(b.id)}" class="${b.id === T.brush && T.tool === 'brush' ? 'on' : ''}"><canvas width="120" height="30"></canvas><span>${esc(b.name)}</span></button><button class="bstar ${T.favs?.includes(b.id) ? 'fav' : ''}" data-s="${esc(b.id)}" title="Favorito" aria-label="Favorito: ${esc(b.name)}">${ico('star')}</button></div>`;
-  const p = pop(a, `<h3>Pinceles${stK ? ` <small style="font-weight:400;color:var(--mute)">· ${STAGES.find((x) => x[0] === stK)[1]}</small>` : ''}</h3><div class="bgrid">${list.map(cell).join('')}</div>
+  const favs = (T.favs || []).filter((id) => brushById(id).id === id).map(brushById);
+  const p = pop(a, `${favs.length ? `<h3>Favoritos</h3><div class="bgrid bfav">${favs.map(cell).join('')}</div>` : ''}<h3${favs.length ? ' style="margin-top:14px"' : ''}>Pinceles${stK ? ` <small style="font-weight:400;color:var(--mute)">· ${STAGES.find((x) => x[0] === stK)[1]}</small>` : ''}</h3><div class="bgrid">${list.map(cell).join('')}</div>
     <h3 style="margin-top:14px">Mis pinceles</h3>${mine.length ? `<div class="bgrid">${mine.map(cell).join('')}</div>` : '<p class="mute small" style="margin:0">Crea el tuyo o importa los que ya usas en Procreate o Photoshop.</p>'}
     ${mine.some((b) => b.id === T.brush) ? `<div class="row bown"><button class="sm" id="bpE">${ico('sliders')}Editar</button><button class="sm dangerTxt" id="bpD">${ico('trash')}Borrar «${esc(brush().name)}»</button></div>` : ''}
     <div class="row bown"><button id="bpN">${ico('plus')}Crear pincel</button><button id="bpI">${ico('import')}Importar</button></div>
@@ -1003,16 +995,16 @@ function brushPop(a) {
     <label class="chk" style="margin-top:6px"><input type="checkbox" id="bpPo" ${T.pOp ? 'checked' : ''}> La presión cambia la intensidad</label>`, 'bpop');
   const again = () => { const y = p.scrollTop; p.remove(); brushPop(a); $('popx').scrollTop = y; }; p.redraw = again;
   p.querySelectorAll('[data-b]').forEach((b) => { brushPreview(b.querySelector('canvas'), brushById(b.dataset.b), previewColor()); b.onclick = () => { if (T.brush === b.dataset.b && T.brush.startsWith('c_')) return; useBrush(b.dataset.b); if (b.dataset.b.startsWith('c_')) again(); else p.remove(); }; });
-  p.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { toggleFav(b.dataset.s); b.classList.toggle('fav', T.favs.includes(b.dataset.s)); }));
+  p.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { toggleFav(b.dataset.s); again(); }));
   p.querySelector('#bpN').onclick = () => { p.remove(); newBrush(); }; p.querySelector('#bpI').onclick = () => { p.remove(); $('fBrush').click(); };
   if (p.querySelector('#bpE')) { p.querySelector('#bpE').onclick = () => { p.remove(); brushEditor(brush(), { color: T.color, onSave: (id) => { useBrush(id); toast('Pincel guardado'); } }); };
     p.querySelector('#bpD').onclick = () => { const b = brush(); p.remove(); confirmBox('¿Borrar el pincel?', `«${b.name}» se borra de la computadora y de la tablet. Tus dibujos no cambian.`, 'Borrar', () => { T.favs = (T.favs || []).filter((x) => x !== b.id); deleteBrush(b.id); saveT(); }); }; }
   p.querySelector('#bpM').oninput = (e) => { T.smooth = +e.target.value; saveT(); p.querySelector('#bpMv').textContent = e.target.value; };
   p.querySelector('#bpPs').onchange = (e) => { T.pSize = e.target.checked; saveT(); };
   p.querySelector('#bpPo').onchange = (e) => { T.pOp = e.target.checked; saveT(); };
-  if (stK) { const l = document.createElement('button'); l.className = 'link'; l.textContent = allB ? 'Ver solo los de esta pestaña' : 'Ver todos los pinceles'; l.onclick = () => { T.allBrushes = !allB; saveT(); again(); }; p.querySelector('.bgrid').after(l); }
+  if (stK) { const l = document.createElement('button'); l.className = 'link'; l.textContent = allB ? 'Ver solo los de esta pestaña' : 'Ver todos los pinceles'; l.onclick = () => { T.allBrushes = !allB; saveT(); again(); }; p.querySelector('.bgrid:not(.bfav)').after(l); }
 }
-function newBrush(o = {}) { brushEditor(o.name ? { name: o.name } : null, { color: T.color, image: o.image, onSave: (id) => { useBrush(id); toast('Pincel listo. Tócale la estrella para tenerlo a la mano.'); } }); }
+function newBrush(o = {}) { brushEditor(o.name ? { name: o.name } : null, { color: T.color, image: o.image, onSave: (id) => { useBrush(id); toast('Pincel listo. Con la estrella lo pones en Favoritos.'); } }); }
 async function onBrushFiles(files) {
   let n = 0, last = null; toast('Importando pinceles…');
   for (const f of files) { try { const r = await importBrushFile(f); if (r.image) { if (files.length === 1) return newBrush({ name: r.name.slice(0, 28), image: r.image }); saveBrushes([last = { size: 24, op: 100, space: 12, flow: 100, flat: 100, id: 'c_' + Math.random().toString(36).slice(2, 12), name: r.name.slice(0, 28), tip: r.image.toDataURL('image/png') }]); n++; } else { saveBrushes(r.list); n += r.list.length; last = r.list[0]; } } catch (e) { console.warn(e); toast(e.message || 'No se pudo importar', 5000); if (files.length === 1) return; } }

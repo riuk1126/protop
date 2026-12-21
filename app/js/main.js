@@ -188,7 +188,7 @@ function help() {
     <h3>Color rápido</h3>
     <p>Arrastra el círculo de color y suéltalo dentro de una zona para pintarla. En la pestaña Color, <b>Pintar los demás</b> lleva esos colores a los otros dibujos.</p>
     <h3>Tus pinceles</h3>
-    <p>Toca el pincel dos veces para abrir la lista. La estrella lo pone en favoritos; <b>Crear pincel</b> e <b>Importar</b> agregan los tuyos (.brush y .brushset de Procreate, .abr de Photoshop o una imagen). Se sincronizan con tu cuenta.</p>
+    <p>Toca el pincel dos veces para abrir la lista. La estrella lo pone en Favoritos, arriba de la lista; <b>Crear pincel</b> e <b>Importar</b> agregan los tuyos (.brush y .brushset de Procreate, .abr de Photoshop o una imagen). Se sincronizan con tu cuenta.</p>
     <h3>Opciones de un dibujo</h3>
     <p>Mantén presionado un dibujo abajo (o clic derecho): duplicar, mover, copiar, elegir varios o eliminar. Mantén y mueve para cambiar el orden; con el mouse, solo arrástralo.</p>
     <h3>Pantalla</h3>

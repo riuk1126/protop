@@ -364,11 +364,6 @@ body.simple.pro .ed-tools .tb span{display:inline}
 body.simple.pro .ed-tools .tb{width:auto;padding:0 12px}
 
 /* ===== favoritos, mis pinceles y creador ===== */
-.favs{display:flex;gap:5px}
-.favs button{width:40px;padding:2px}
-.favs canvas{width:34px;height:34px}
-body.simple .rail .favs{flex-direction:column;align-items:center}
-body.simple .rail .favs button{width:44px;min-height:42px;border-color:var(--line)}
 .bcell{position:relative}
 .bcell>button[data-b]{width:100%;overflow:hidden}
 .bcell span{overflow-wrap:anywhere;max-height:2.2em;overflow:hidden}
