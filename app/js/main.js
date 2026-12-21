@@ -201,7 +201,7 @@ function help() {
     <kbd>R · M · 0</kbd><span>Girar, espejo, ajustar a pantalla</span><kbd>F</kbd><span>Modo enfoque</span>
     <kbd>Ctrl+Z / Ctrl+Y</kbd><span>Deshacer / rehacer</span><kbd>Ctrl+C / Ctrl+V</kbd><span>Copiar / pegar dibujos o recortes</span><kbd>Ctrl+D</kbd><span>Duplicar dibujo</span><kbd>Ctrl+S</kbd><span>Guardar</span><kbd>Ctrl+E</kbd><span>Exportar</span></div>
     <h3>Cómo funciona el tiempo</h3>
-    <p>Cada dibujo dura uno o más fotogramas: usa − y + en su tarjeta, o arrastra su borde en la Línea de tiempo. A 24 fps, un dibujo que dura 2 fotogramas es animación «en dos».</p>
+    <p>Cada dibujo dura uno o más fotogramas: usa − y + en la barra de reproducción, o arrastra su borde en la Línea de tiempo. A 24 fps, un dibujo que dura 2 fotogramas es animación «en dos».</p>
     <div class="mbtns"><button class="primary" data-close>Entendido</button></div>`, { wide: true });
 }
 

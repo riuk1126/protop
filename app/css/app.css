@@ -221,9 +221,6 @@ input[type=checkbox]{accent-color:var(--blue);width:18px;height:18px;min-height:
 .card .lab{position:absolute;left:0;top:0;bottom:0;width:5px}
 .card .num{position:absolute;left:8px;top:5px;font-size:11px;font-weight:700;color:#222;background:#fffd;border-radius:5px;padding:0 5px}
 .card canvas{width:100%;aspect-ratio:16/10;object-fit:contain;display:block;background:var(--paper)}
-.card .hold{display:flex;align-items:center;justify-content:space-between;padding:2px;margin-top:auto}
-.card .hold button{min-height:30px;width:34px;padding:0;border:0;background:transparent;font-size:18px}
-.card .hold b{font-size:13px;font-weight:600}
 .addcard{flex:none;width:100px;border:2px dashed var(--line);border-radius:12px;background:transparent;flex-direction:column;font-size:12px;white-space:normal;text-align:center;line-height:1.1}
 
 /* línea de tiempo */
@@ -303,12 +300,8 @@ body.simple .ed-bottom{max-height:none}
 body.simple .trans{padding:4px 8px;gap:4px}
 body.simple #pIn,body.simple #pOut,body.simple .seg:first-child,body.simple #pQuality,body.simple #pFlip,body.simple .trans .chk,body.simple .views,body.simple #pExpand{display:none}
 body.simple .play{width:40px;height:40px}
-body.simple .panelbody{height:104px}
-body.simple .cards{padding:6px 8px;gap:6px}
-body.simple .card{width:96px;border-radius:10px}
-body.simple .card .hold button{min-height:28px;width:28px;font-size:16px}
-body.simple .addcard{width:76px;font-size:11px}
-body.simple .vp-tag{display:none}
+body.simple .panelbody{height:128px}
+body.simple body.simple .vp-tag{display:none}
 body.simple.focus .sbar,body.simple.focus .stagebar{display:none}
 
 /* pestañas: herramientas según la etapa */
@@ -401,3 +394,21 @@ body.simple .rail .favs button{width:44px;min-height:42px;border-color:var(--lin
 .sorting .card.lift{transition:none;z-index:5;box-shadow:0 14px 30px #000a;border-color:var(--blue)}
 .cards{-webkit-user-select:none;user-select:none}
 body.simple .stagebar{max-width:calc(100% - 390px)}
+
+/* ===== franja de dibujos: compacta en tablet y PC ===== */
+.ed-bottom:not(.big) .panelbody.mini{height:78px}
+.ed-bottom:not(.big) .panelbody.mini .cards{gap:6px;padding:6px 8px}
+.ed-bottom:not(.big) .panelbody.mini .card{width:100px;border-radius:9px}
+.ed-bottom:not(.big) .panelbody.mini .addcard{width:72px;font-size:11px;border-radius:9px;gap:3px;min-height:0;padding:0 4px}
+.ed-bottom:not(.big) .panelbody.mini .addcard .i{width:18px;height:18px}
+body.simple .ed-bottom:not(.big) .panelbody.mini{height:62px}
+body.simple .ed-bottom:not(.big) .panelbody.mini .cards{gap:5px;padding:5px 8px}
+body.simple .ed-bottom:not(.big) .panelbody.mini .card{width:78px;border-radius:8px}
+body.simple .ed-bottom:not(.big) .panelbody.mini .addcard{width:66px;font-size:10.5px}
+.panelbody.mini .card canvas{height:100%;aspect-ratio:auto;object-fit:cover}
+.panelbody.mini .card .num{left:4px;top:3px;font-size:10px;padding:0 4px}
+.card .dur{position:absolute;right:3px;bottom:3px;font-size:10px;font-weight:700;line-height:1.35;color:#fff;background:#15162cd9;border-radius:5px;padding:0 5px}
+.pdur{display:flex;align-items:center;background:var(--bg2);border:1px solid var(--line);border-radius:30px;padding:2px}
+.pdur button{width:38px;min-height:36px;padding:0;border:0;background:transparent;border-radius:50%;font-size:19px}
+.pdur b{min-width:34px;text-align:center;font-size:14px;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums}
+.pdur.off{opacity:.4;pointer-events:none}

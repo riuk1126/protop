@@ -1,13 +1,13 @@
 {
   "name": "protop",
   "productName": "Protop",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Estudio de animación cuadro a cuadro: dibuja, dale tiempo y mira tus dibujos moverse.",
   "main": "desktop/main.js",
   "author": { "name": "Mayckol Mori · Arquizo", "email": "mayckol@arquizo.com" },
   "license": "UNLICENSED",
   "private": true,
-  "protop": { "minShell": "1.0.0", "notes": "Sin consejos. Arrastra los dibujos para ordenarlos, color rápido, pintar los demás dibujos, pinceles favoritos y tus propios pinceles." },
+  "protop": { "minShell": "1.0.0", "notes": "Franja de dibujos más pequeña en la tablet y la PC. El tiempo de cada dibujo se cambia en la barra de reproducción." },
   "scripts": {
     "start": "electron .",
     "version-js": "node scripts/version.js",

@@ -1,2 +1,2 @@
 // La escribe scripts/version.js con la versión de package.json
-export const VERSION = '1.3.0';
+export const VERSION = '1.3.1';

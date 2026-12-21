@@ -162,6 +162,7 @@ function counters() {
   const lnN = AL().kind === 'linea' ? 'Vector' : AL().name;
   $('fDraw').textContent = c ? `${lnN} · dibujo ${String(c.i + 1).padStart(2, '0')}` : `${lnN} · fotograma vacío`;
   const fs = $('flipSlider'); fs.max = Math.max(0, len() - 1); fs.value = P.frame;
+  $('pdV').textContent = c ? AL().cels[c.i].hold + ' f' : '–'; $('pDur').classList.toggle('off', !c);
   $('flipInfo').textContent = `${P.frame + 1} / ${len()}`;
   const zp = $('tZoomPct'); if (zp) zp.textContent = Math.round(view.s * 100) + '%';
   $('vpTag').textContent = `${Math.round(view.s * 100)}%` + (view.r ? ` · ${view.r}°` : '') + (view.m < 0 ? ' · espejo' : '');
@@ -819,6 +820,9 @@ function setupOnce() {
   $('pExpand').onclick = () => { T.big = !T.big; saveT(); $('bottom').classList.toggle('big', T.big); $('bottom').classList.remove('min'); };
   $('pHide').onclick = () => { $('bottom').classList.toggle('min'); setTimeout(fit, 30); };
   $('flipSlider').oninput = (e) => { stop(); commitFloat(); P.frame = +e.target.value; refresh({ noPanel: true }); markPanel(); };
+  const dur = (n) => { const c = cur(); if (c) { const cel = AL().cels[c.i]; stop(); setHold(cel, cel.hold + n); } };
+  $('pdL').onclick = () => dur(-1); $('pdM').onclick = () => dur(1);
+  $('pdV').onclick = () => { const c = cur(); if (!c) return; const cel = AL().cels[c.i]; stop(); promptBox('Tiempo del dibujo', 'Fotogramas que dura (1 = un fotograma)', String(cel.hold), (v) => setHold(cel, parseInt(v) || 1)); };
   $('flipSlider').onchange = () => renderPanel();
   $('pPlay').innerHTML = ico('play');
   ['pFirst', 'pPrev', 'pNext', 'pLoop', 'pCine', 'pExpand', 'pHide'].forEach((id, i) => ($(id).innerHTML = ico(['first', 'prev', 'next', 'loop', 'screen', 'expand', 'down'][i])));
@@ -1316,6 +1320,8 @@ function renderCelbar() {
 export function renderPanel() {
   if (!P) return; renderCelbar(); const body = $('panelBody');
   document.body.classList.toggle('picking', selMode);
+  const mini = (document.body.classList.contains('simple') && !S.pro) || !['timeline', 'xsheet'].includes(T.panel);
+  if (body.classList.contains('mini') !== mini) { body.classList.toggle('mini', mini); setTimeout(fit, 0); }
   if (document.body.classList.contains('simple') && !S.pro) return renderCards(body);
   if (T.panel === 'timeline') return renderTimeline(body);
   if (T.panel === 'xsheet') return renderXSheet(body);
@@ -1331,9 +1337,8 @@ function renderCards(body) {
   const L = AL(); const c = cur();
   const sc = body.querySelector('.cards')?.scrollLeft || 0;
   body.innerHTML = `<div class="cards" id="cards">${L.cels.map((cel, i) => `<div class="card ${c && c.i === i ? 'cur' : ''} ${sel.has(cel) ? 'sel' : ''}" data-i="${i}">
-      ${cel.label ? `<span class="lab" style="background:${cel.label}"></span>` : ''}<span class="num">${String(i + 1).padStart(2, '0')}</span><span class="th" data-th="${i}"></span>
-      <div class="hold"><button data-h="-1" title="Menos tiempo">−</button><b>${cel.hold} f</b><button data-h="1" title="Más tiempo">+</button></div></div>`).join('')}
-    <button class="addcard" id="cdAdd">${ico('blank')}Dibujo en blanco</button><button class="addcard" id="cdImp">${ico('image')}Importar dibujos</button></div>`;
+      ${cel.label ? `<span class="lab" style="background:${cel.label}"></span>` : ''}<span class="num">${String(i + 1).padStart(2, '0')}</span><span class="th" data-th="${i}"></span>${cel.hold > 1 ? `<b class="dur">${cel.hold} f</b>` : ''}</div>`).join('')}
+    <button class="addcard" id="cdAdd">${ico('blank')}En blanco</button><button class="addcard" id="cdImp">${ico('image')}Importar</button></div>`;
   body.querySelectorAll('[data-th]').forEach((s) => { const i = +s.dataset.th; const cel = L.cels[i]; const t = mk(120, Math.round(120 * P.h / P.w)); if (isEt()) { t.dataset.idx = i; compositeIdx(t.getContext('2d'), i, t.width, t.height); } else { t.dataset.cel = cel.id; t.getContext('2d').drawImage(cel.c, 0, 0, t.width, t.height); } s.replaceWith(t); });
   const cards = $('cards'); cards.scrollLeft = sc;
   const cur2 = cards.querySelector('.card.cur'); if (cur2 && (cur2.offsetLeft < cards.scrollLeft || cur2.offsetLeft + cur2.offsetWidth > cards.scrollLeft + cards.clientWidth)) cur2.scrollIntoView({ inline: 'nearest', block: 'nearest' });
@@ -1343,8 +1348,6 @@ function renderCards(body) {
     if (e.target.closest('#cdAdd')) return addBlankEnd();
     if (e.target.closest('#cdImp')) return importImages();
     const card = e.target.closest('.card'); if (!card) return; const i = +card.dataset.i; const cel = L.cels[i];
-    const hb = e.target.closest('[data-h]'); if (hb) return setHold(cel, cel.hold + +hb.dataset.h);
-    if (e.target.closest('.hold b')) return promptBox('Tiempo del dibujo', 'Fotogramas que dura (1 = un fotograma)', String(cel.hold), (v) => setHold(cel, parseInt(v) || 1));
     stop(); commitFloat();
     if (selMode) { if (e.shiftKey && sel.size) { const ids = [...sel].map((x) => L.cels.indexOf(x)); const a = Math.min(...ids, i), b = Math.max(...ids, i); for (let k = a; k <= b; k++) sel.add(L.cels[k]); } else sel.has(cel) ? sel.delete(cel) : sel.add(cel); }
     goCel(i); refresh();
@@ -1366,7 +1369,7 @@ function holdMenu(cards) {
     const roll = () => { if (!h) return; const r = cards.getBoundingClientRect(), v = h.x < r.left + 50 ? -9 : h.x > r.right - 50 ? 9 : 0; if (v) { cards.scrollLeft += v; place(); } h.raf = requestAnimationFrame(roll); }; roll();
   };
   cards.onpointerdown = (e) => {
-    heldT = false; quit(); const card = e.target.closest('.card'); if (!card || e.button || e.target.closest('.hold')) return;
+    heldT = false; quit(); const card = e.target.closest('.card'); if (!card || e.button) return;
     h = { i: +card.dataset.i, sx: e.clientX, sy: e.clientY, x: e.clientX, scroll: cards.scrollLeft, mouse: e.pointerType === 'mouse', ready: false }; t = setTimeout(() => { if (h) { h.ready = true; open(h.i); } }, 420);
   };
   cards.onpointermove = (e) => {
