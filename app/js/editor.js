@@ -162,7 +162,6 @@ function counters() {
   const lnN = AL().kind === 'linea' ? 'Vector' : AL().name;
   $('fDraw').textContent = c ? `${lnN} · dibujo ${String(c.i + 1).padStart(2, '0')}` : `${lnN} · fotograma vacío`;
   const fs = $('flipSlider'); fs.max = Math.max(0, len() - 1); fs.value = P.frame;
-  $('pdV').textContent = c ? AL().cels[c.i].hold + ' f' : '–'; $('pDur').classList.toggle('off', !c);
   $('flipInfo').textContent = `${P.frame + 1} / ${len()}`;
   const zp = $('tZoomPct'); if (zp) zp.textContent = Math.round(view.s * 100) + '%';
   $('vpTag').textContent = `${Math.round(view.s * 100)}%` + (view.r ? ` · ${view.r}°` : '') + (view.m < 0 ? ' · espejo' : '');
@@ -822,9 +821,6 @@ function setupOnce() {
   $('pkOk').onclick = () => { selMode = false; sel.clear(); renderPanel(); };
   $('pHide').onclick = () => { $('bottom').classList.toggle('min'); setTimeout(fit, 30); };
   $('flipSlider').oninput = (e) => { stop(); commitFloat(); P.frame = +e.target.value; refresh({ noPanel: true }); markPanel(); };
-  const dur = (n) => { const c = cur(); if (c) { const cel = AL().cels[c.i]; stop(); setHold(cel, cel.hold + n); } };
-  $('pdL').onclick = () => dur(-1); $('pdM').onclick = () => dur(1);
-  $('pdV').onclick = () => { const c = cur(); if (!c) return; const cel = AL().cels[c.i]; stop(); promptBox('Tiempo del dibujo', 'Fotogramas que dura (1 = un fotograma)', String(cel.hold), (v) => setHold(cel, parseInt(v) || 1)); };
   $('flipSlider').onchange = () => renderPanel();
   $('pPlay').innerHTML = ico('play');
   ['pFirst', 'pPrev', 'pNext', 'pLoop', 'pCine', 'pExpand', 'pHide'].forEach((id, i) => ($(id).innerHTML = ico(['first', 'prev', 'next', 'loop', 'screen', 'expand', 'down'][i])));
@@ -1332,24 +1328,27 @@ function renderCards(body) {
   const L = AL(); const c = cur();
   const sc = body.querySelector('.cards')?.scrollLeft || 0;
   body.innerHTML = `<div class="cards" id="cards">${L.cels.map((cel, i) => `<div class="card ${c && c.i === i ? 'cur' : ''} ${sel.has(cel) ? 'sel' : ''}" data-i="${i}">
-      ${cel.label ? `<span class="lab" style="background:${cel.label}"></span>` : ''}<span class="num">${String(i + 1).padStart(2, '0')}</span><span class="th" data-th="${i}"></span>${cel.hold > 1 ? `<b class="dur">${cel.hold} f</b>` : ''}</div>`).join('')}
+      ${cel.label ? `<span class="lab" style="background:${cel.label}"></span>` : ''}<span class="num">${String(i + 1).padStart(2, '0')}</span><span class="th" data-th="${i}"></span><div class="hold"><button data-h="-1" title="Menos tiempo">−</button><b>${cel.hold} f</b><button data-h="1" title="Más tiempo">+</button></div></div>`).join('')}
     <button class="addcard" id="cdAdd">${ico('blank')}En blanco</button><button class="addcard" id="cdImp">${ico('image')}Importar</button></div>`;
   body.querySelectorAll('[data-th]').forEach((s) => { const i = +s.dataset.th; const cel = L.cels[i]; const t = mk(120, Math.round(120 * P.h / P.w)); if (isEt()) { t.dataset.idx = i; compositeIdx(t.getContext('2d'), i, t.width, t.height); } else { t.dataset.cel = cel.id; t.getContext('2d').drawImage(cel.c, 0, 0, t.width, t.height); } s.replaceWith(t); });
   const cards = $('cards'); cards.scrollLeft = sc;
   const cur2 = cards.querySelector('.card.cur'); if (cur2 && (cur2.offsetLeft < cards.scrollLeft || cur2.offsetLeft + cur2.offsetWidth > cards.scrollLeft + cards.clientWidth)) cur2.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   holdMenu(cards);
-  cards.onclick = (e) => {
+  cards.onclick = (ev) => {
     if (heldT) { heldT = false; return; }
+    const e = { target: downT && cards.contains(downT) ? downT : ev.target, shiftKey: ev.shiftKey }; downT = null; // donde cayó el dedo de verdad: Android corre el toque al botón más cercano
     if (e.target.closest('#cdAdd')) return addBlankEnd();
     if (e.target.closest('#cdImp')) return importImages();
     const card = e.target.closest('.card'); if (!card) return; const i = +card.dataset.i; const cel = L.cels[i];
+    const hb = e.target.closest('[data-h]'); if (hb) return setHold(cel, cel.hold + +hb.dataset.h);
+    if (e.target.closest('.hold b')) return promptBox('Tiempo del dibujo', 'Fotogramas que dura (1 = un fotograma)', String(cel.hold), (v) => setHold(cel, parseInt(v) || 1));
     stop(); commitFloat();
     if (selMode) { if (e.shiftKey && sel.size) { const ids = [...sel].map((x) => L.cels.indexOf(x)); const a = Math.min(...ids, i), b = Math.max(...ids, i); for (let k = a; k <= b; k++) sel.add(L.cels[k]); } else sel.has(cel) ? sel.delete(cel) : sel.add(cel); }
     goCel(i); refresh();
   };
 }
 // mantener presionado (o clic derecho): opciones. Mantener y mover (o arrastrar con el mouse): cambiar el orden
-let heldT = false;
+let heldT = false, downT = null;
 function holdMenu(cards) {
   let t = 0, h = null; // h = tarjeta tomada
   const open = (i) => { heldT = true; navigator.vibrate?.(15); cardMenu(i); };
@@ -1364,7 +1363,7 @@ function holdMenu(cards) {
     const roll = () => { if (!h) return; const r = cards.getBoundingClientRect(), v = h.x < r.left + 50 ? -9 : h.x > r.right - 50 ? 9 : 0; if (v) { cards.scrollLeft += v; place(); } h.raf = requestAnimationFrame(roll); }; roll();
   };
   cards.onpointerdown = (e) => {
-    heldT = false; quit(); const card = e.target.closest('.card'); if (!card || e.button) return;
+    heldT = false; downT = document.elementFromPoint(e.clientX, e.clientY) || e.target; quit(); const card = e.target.closest('.card'); if (!card || e.button || downT.closest('.hold')) return;
     h = { i: +card.dataset.i, sx: e.clientX, sy: e.clientY, x: e.clientX, scroll: cards.scrollLeft, mouse: e.pointerType === 'mouse', ready: false }; t = setTimeout(() => { if (h) { h.ready = true; open(h.i); } }, 420);
   };
   cards.onpointermove = (e) => {
@@ -1391,7 +1390,7 @@ function cardMenu(i) {
     { icon: 'next', label: 'Mover después', disabled: i >= N - 1, run: () => moveCel(1) },
     { icon: 'copy', label: 'Copiar', run: copyCels }, { icon: 'paste', label: 'Pegar después', disabled: !clip, run: pasteCels },
     { icon: 'select', label: 'Elegir varios', run: () => { selMode = true; sel = new Set([AL().cels[i]]); renderPanel(); } },
-    { icon: 'tag', label: 'Etiqueta de color', run: () => labelCels(document.querySelector('.card.cur') || $('pDur')) },
+    { icon: 'tag', label: 'Etiqueta de color', run: () => labelCels(document.querySelector('.card.cur') || $('bottom')) },
     { icon: 'replace', label: 'Reemplazar por imagen…', run: replaceDrawing }, { icon: 'clear', label: 'Limpiar dibujo', run: clearDrawing },
     '-',
     { icon: 'trash', label: n > 1 ? `Eliminar los ${n} elegidos` : 'Eliminar dibujo', danger: true, run: deleteCels },

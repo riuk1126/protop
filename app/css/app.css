@@ -388,29 +388,23 @@ body.simple.pro .ed-tools .tb{width:auto;padding:0 12px}
 body.simple .stagebar{max-width:calc(100% - 390px)}
 
 /* ===== franja de dibujos: compacta en tablet y PC ===== */
-.ed-bottom:not(.big) .panelbody.mini{height:78px}
+.ed-bottom:not(.big) .panelbody.mini{height:98px}
 .ed-bottom:not(.big) .panelbody.mini .cards{gap:6px;padding:6px 8px}
 .ed-bottom:not(.big) .panelbody.mini .card{width:100px;border-radius:9px}
 .ed-bottom:not(.big) .panelbody.mini .addcard{width:72px;font-size:11px;border-radius:9px;gap:3px;min-height:0;padding:0 4px}
 .ed-bottom:not(.big) .panelbody.mini .addcard .i{width:18px;height:18px}
-body.compact .ed-bottom:not(.big) .panelbody.mini{height:62px}
+body.compact .ed-bottom:not(.big) .panelbody.mini{height:82px}
 body.compact .ed-bottom:not(.big) .panelbody.mini .cards{gap:5px;padding:5px 8px}
 body.compact .ed-bottom:not(.big) .panelbody.mini .card{width:78px;border-radius:8px}
 body.compact .ed-bottom:not(.big) .panelbody.mini .addcard{width:66px;font-size:10.5px}
-.panelbody.mini .card canvas{height:100%;aspect-ratio:auto;object-fit:cover}
+.panelbody.mini .card canvas{flex:1;min-height:0;height:0;aspect-ratio:auto;object-fit:cover}
 .panelbody.mini .card .num{left:4px;top:3px;font-size:10px;padding:0 4px}
-.card .dur{position:absolute;right:3px;bottom:3px;font-size:10px;font-weight:700;line-height:1.35;color:#fff;background:#15162cd9;border-radius:5px;padding:0 5px}
-.pdur{display:flex;align-items:center;background:var(--bg2);border:1px solid var(--line);border-radius:30px;padding:2px}
-.pdur button{width:38px;min-height:36px;padding:0;border:0;background:transparent;border-radius:50%;font-size:19px}
-.pdur b{min-width:34px;text-align:center;font-size:14px;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums}
-.pdur.off{opacity:.4;pointer-events:none}
 
 /* ===== tablet: abajo solo la barra de reproducción y los dibujos, en cualquier modo ===== */
 .ppick{display:none;align-items:center;gap:6px}
 .ppick b{font-size:13px;font-weight:600;white-space:nowrap}
 .ppick #pkDel{color:var(--red)}
 body.compact.picking .ppick{display:flex}
-body.compact.picking .pdur{display:none}
 body.compact .celbar,body.compact .flipbar,body.compact #pExpand{display:none!important}
 body.compact .ed-bottom{max-height:none}
 body.compact .panelbody:not(.mini){height:112px}
@@ -419,4 +413,8 @@ body.compact .trans :is(button,select){min-height:36px}
 body.compact .trans .ib{width:38px;min-width:38px;height:36px}
 body.compact .transport{padding:1px}
 body.compact .transport .play{width:38px;height:38px;min-height:38px}
-body.compact .pdur{padding:0}
+.card .hold{flex:none;display:flex;align-items:center;justify-content:space-between;margin-top:auto}
+.card .hold button{min-height:26px;height:26px;width:28px;padding:0;border:0;border-radius:0;background:transparent;font-size:17px;line-height:1}
+.card .hold b{font-size:12.5px;font-weight:600;white-space:nowrap}
+/* al elegir varios, tocar cualquier parte de la tarjeta la elige */
+body.picking .card .hold{pointer-events:none;opacity:.45}
