@@ -53,7 +53,7 @@ const opOf = () => T.ops[T.brush] ?? brush().op;
 export function openEditor(project, h) {
   P = project; hooks = h || {}; unsaved = false;
   VK = P.w * P.h > CL.BIG ? 0.5 : 1; baseC = null; layKey = onKey = ''; tints.clear();
-  undoS.length = 0; redoS.length = 0; thumbs.clear(); sel = new Set(); selMode = false; float = null; lasso = null;
+  undoS.length = 0; redoS.length = 0; thumbs.clear(); sel = new Set(); selMode = false; tEdit = null; float = null; lasso = null;
   [cPaper, cOnion, cBelow, cStroke, cAbove, cPlay, cOver] = ['cPaper', 'cOnion', 'cBelow', 'cStroke', 'cAbove', 'cPlay', 'cOver'].map($);
   celHost = $('celHost'); sctx = cStroke.getContext('2d');
   cStroke.width = P.w; cStroke.height = P.h; for (const c of [cPaper, cOnion, cBelow, cAbove]) { c.width = Math.round(P.w * VK); c.height = Math.round(P.h * VK); }
@@ -855,6 +855,9 @@ function setupOnce() {
   $('pExpand').onclick = () => { T.big = !T.big; saveT(); $('bottom').classList.remove('min'); renderPanel(); setTimeout(fit, 30); };
   $('vpTag').onclick = fit;
   [['pkL', 'prev', 'Antes'], ['pkR', 'next', 'Después'], ['pkCopy', 'copy', 'Copiar'], ['pkLab', 'tag', 'Etiqueta'], ['pkDel', 'trash', 'Borrar']].forEach(([id, i, t]) => ($(id).innerHTML = ico(i) + `<span>${t}</span>`));
+  for (const [id, d, i] of [['pkM', -1, 'minus'], ['pkP', 1, 'plus']]) { $(id).innerHTML = ico(i); $(id).onpointerdown = () => { heldT = false; repeatStep(() => pickStep(d)); }; $(id).onclick = () => { if (heldT) { heldT = false; return; } pickStep(d); }; }
+  $('pkAll').onclick = () => { const L = AL(); sel = sel.size === L.cels.length ? new Set() : new Set(L.cels); tKey++; renderPanel(); };
+  document.addEventListener('pointerdown', (e) => { if (tEdit && !e.target.closest?.('#cards')) closeTime(); }, true); // tocar fuera termina de ajustar el tiempo
   $('pkL').onclick = () => moveCel(-1); $('pkR').onclick = () => moveCel(1); $('pkCopy').onclick = copyCels; $('pkLab').onclick = (e) => labelCels(e.currentTarget);
   $('pkDel').onclick = () => { if (sel.size) { deleteCels(); selMode = false; sel.clear(); renderPanel(); } };
   $('pkOk').onclick = () => { selMode = false; sel.clear(); renderPanel(); };
@@ -879,7 +882,7 @@ function mainMenu(a) {
   const G = [
     ['Proyecto', [['plus', 'Nuevo proyecto', () => hooks.onNew?.()], ['dup', 'Duplicar este', async () => { await saveNow(); await PR.duplicate(P.id, P.owner); toast('Copia creada en tus proyectos'); }], ['folder', 'Abrir archivo .protop', () => hooks.onOpenFile?.()], ['share', 'Guardar una copia .protop', () => openExport(api, 'project')]]],
     ['Traer', [['image', 'Fotos o dibujos', importImages], ['replace', 'Cambiar este dibujo por una imagen', replaceDrawing], ['video', 'Video para calcar', importVideo]]],
-    ['Ver', [['focus', 'Solo el lienzo', full], ['fit', 'Ajustar a la pantalla', fit], ['mirror', view.m < 0 ? 'Quitar el espejo' : 'Espejo', mirror], ['rotate', 'Enderezar el lienzo', () => rotateTo(0)], ['target', 'Guías', () => guidesPop(a)], ['paper', 'Papel', () => paperPop(a)], ['swap', S.lefty ? 'Cambiar a modo diestro' : 'Cambiar a modo zurdo', () => { S.lefty = !S.lefty; S.save(); applyLayout(); setTimeout(fit, 40); toast(S.lefty ? 'Modo zurdo: herramientas a la derecha' : 'Modo diestro: herramientas a la izquierda'); }]]],
+    ['Ver', [['focus', 'Solo el lienzo', full], ['fit', 'Ajustar a la pantalla', fit], ['clock', T.timeOn ? 'Desactivar tiempo de los dibujos' : 'Activar tiempo de los dibujos', () => timeMode(!T.timeOn)], ['mirror', view.m < 0 ? 'Quitar el espejo' : 'Espejo', mirror], ['rotate', 'Enderezar el lienzo', () => rotateTo(0)], ['target', 'Guías', () => guidesPop(a)], ['paper', 'Papel', () => paperPop(a)], ['swap', S.lefty ? 'Cambiar a modo diestro' : 'Cambiar a modo zurdo', () => { S.lefty = !S.lefty; S.save(); applyLayout(); setTimeout(fit, 40); toast(S.lefty ? 'Modo zurdo: herramientas a la derecha' : 'Modo diestro: herramientas a la izquierda'); }]]],
     ['Protop', [[dark ? 'sun' : 'moon', dark ? 'Tema claro' : 'Tema oscuro', () => hooks.onTheme?.()], ['gear', 'Ajustes', () => hooks.onSettings?.()], ['help', 'Ayuda', () => hooks.onHelp?.()], ['refresh', 'Buscar actualización', () => hooks.onUpdate?.()]]],
   ];
   const run = []; const p = pop(a, `<button class="mname" id="mmN"><b>${esc(P.name)}</b><small>${P.w} × ${P.h} · ${P.fps} fps · ${esc($('eMeta').textContent)}</small>${ico('text')}</button>` + G.map(([t, L]) => `<section><h3>${t}</h3>${L.map(([i, n, f]) => `<button data-r="${run.push(f) - 1}">${ico(i)}<span>${n}</span></button>`).join('')}</section>`).join(''), 'mainmenu');
@@ -893,6 +896,7 @@ function buildToolbar() {
   $('tFit').innerHTML = '<span id="tZoomPct">100%</span>';
   $('tRotSel').innerHTML = Array.from({ length: 24 }, (_, i) => (i - 12) * 15).map((a) => `<option value="${a}">${a}°</option>`).join('');
   $('tFocus').onclick = toggleFocus;
+  set('tTime', 'clock'); $('tTime').onclick = () => timeMode(!T.timeOn); syncTime();
   $('tUndo').onclick = undo; $('tRedo').onclick = redo;
   $('tStraight').onclick = () => { T.straight = !T.straight; saveT(); syncTools(); };
   $('tShapes').onclick = () => { T.shapes = !T.shapes; saveT(); syncTools(); toast(T.shapes ? 'Formas activadas: al terminar un trazo, mantén el lápiz quieto y se vuelve una forma perfecta' : 'Formas desactivadas'); };
@@ -1199,6 +1203,28 @@ function setHold(cel, h) {
   if (i >= 0) linked().forEach((L) => L.cels[i] && (L.cels[i].hold = h)); else cel.hold = h;
   refresh(); dirty();
 }
+// Tiempo en la misma tarjeta: tEdit es el dibujo que se está ajustando; tAll, si el cambio va para todos.
+// Los toques seguidos cuentan como un solo paso para deshacer (key).
+let tEdit = null, tAll = false, tKey = 0;
+function holdIdx(idx, h, key) {
+  if (lockedMsg()) return; h = clamp(h, 1, 240); const L0 = AL(), c = cur(); if (idx.every((i) => L0.cels[i].hold === h)) return;
+  const top = undoS[undoS.length - 1]; if (!(top && top.hk === key && !redoS.length)) { pushStruct(); undoS[undoS.length - 1].hk = key; }
+  linked().forEach((L) => idx.forEach((i) => L.cels[i] && (L.cels[i].hold = h)));
+  if (c) P.frame = PR.celStart(L0, c.i); refresh(); dirty(); // seguimos en el mismo dibujo aunque cambie su lugar en el tiempo
+}
+function openTime(cel) { tEdit = cel; tAll = false; tKey++; renderPanel(); }
+// modo Tiempo activado: el control queda abierto y sigue al dibujo en el que estás
+function timeMode(on) { T.timeOn = on; saveT(); tEdit = null; tAll = false; tKey++; if (on && S.pro && T.panel !== 'cards') setPanel('cards'); syncTime(); renderPanel(); toast(on ? 'Tiempo activado: usa − y + en cada dibujo' : 'Tiempo desactivado', 1500); }
+function syncTime() { const b = $('tTime'); b.classList.toggle('on', !!T.timeOn); b.setAttribute('aria-pressed', !!T.timeOn); }
+function closeTime() { if (!tEdit || (T.timeOn && !playing)) return; tEdit = null; renderPanel(); }
+function stepTime(d) { if (!tEdit) return; const L = AL(), i = L.cels.indexOf(tEdit); if (i >= 0) holdIdx(tAll ? L.cels.map((_, k) => k) : [i], tEdit.hold + d, 't' + tKey); }
+function allTime() {
+  const L = AL(); tAll = !tAll; tKey++; if (!tAll) return renderPanel(); const h = tEdit.hold, n = L.cels.length;
+  if (L.cels.every((c) => c.hold === h)) return renderPanel(); holdIdx(L.cels.map((_, k) => k), h, 't' + tKey); toast(`Los ${n} dibujos duran ${frames(h)} (puedes deshacer)`);
+}
+const pickStep = (d) => { const idx = selIdx(); if (sel.size && idx.length) holdIdx(idx, AL().cels[idx[0]].hold + d, 'p' + tKey); };
+// mantener presionado − o +: sigue cambiando
+function repeatStep(fn) { let t = setTimeout(function go() { heldT = true; fn(); t = setTimeout(go, 110); }, 420); const end = () => { clearTimeout(t); removeEventListener('pointerup', end, true); removeEventListener('pointercancel', end, true); }; addEventListener('pointerup', end, true); addEventListener('pointercancel', end, true); }
 
 /* ============ pestañas Boceto · Línea · Color ============ */
 const STAGE_BRUSH = { boceto: ['blue', 'pencil', 'pencil2B', 'red', 'charcoal', 'soft', 'nib', 'tech'], linea: ['nib', 'tech', 'ink', 'fine', 'hard'], color: ['marker', 'soft', 'ink', 'nib', 'tech', 'charcoal', 'hard'] };
@@ -1333,6 +1359,7 @@ function renderCelbar() { // solo proyectos antiguos, que todavía usan capas
 export function renderPanel() {
   if (!P) return; renderCelbar(); const body = $('panelBody'), view2 = S.pro ? T.panel : 'cards', bot = $('bottom');
   document.body.classList.toggle('picking', selMode); $('pkN').textContent = sel.size ? sel.size + (sel.size === 1 ? ' elegido' : ' elegidos') : 'Toca los dibujos';
+  if (selMode) { const hs = AL().cels.filter((c) => sel.has(c)).map((c) => c.hold), n = hs.length; $('pkT').classList.toggle('off', !n); $('pkH').textContent = !n ? '–' : hs.every((h) => h === hs[0]) ? hs[0] + ' fot.' : 'varios'; $('pkAll').textContent = n && n === AL().cels.length ? 'Ninguno' : 'Todos'; }
   const k = view2 + (S.pro && T.big ? ' big' : ''); if (body.dataset.k !== k) { body.dataset.k = k; body.className = 'panelbody ' + k; setTimeout(fit, 40); }
   bot.classList.toggle('big', !!T.big && S.pro);
   if (view2 === 'timeline') return renderTimeline(body);
@@ -1340,7 +1367,7 @@ export function renderPanel() {
   renderCards(body);
 }
 function markPanel(seen) {
-  const c = cur();
+  const c = cur(); if (T.timeOn && !playing && !selMode && c && document.querySelector('#cards') && c.cel !== tEdit) return renderPanel(); if (tEdit && c?.cel !== tEdit) { tEdit = null; return renderPanel(); }
   document.querySelectorAll('.card').forEach((el) => {
     const on = !!c && +el.dataset.i === c.i; if (on !== el.classList.contains('cur')) el.classList.toggle('cur', on);
     if (on) { el.style.setProperty('--k', P.frame - c.start); if (playing || seen) keepSeen(el); }
@@ -1354,12 +1381,14 @@ const cardW = (h) => CW0 + (Math.min(h, 12) - 1) * FW + Math.max(0, h - 12) * 5;
 const holdText = (h) => (h === 1 ? '1 fot.' : cardW(h) > 120 ? frames(h) : h + ' fot.');
 function keepSeen(el) { const s = el.parentElement, add = 62; if (el.offsetLeft < s.scrollLeft) s.scrollLeft = el.offsetLeft - 8; else if (el.offsetLeft + el.offsetWidth > s.scrollLeft + s.clientWidth - add) s.scrollLeft = el.offsetLeft + el.offsetWidth - s.clientWidth + add; }
 function paintHold(el, h) { el.style.width = cardW(h) + 'px'; el.style.setProperty('--n', h); el.querySelector('.hold b').textContent = holdText(h); }
+const TW = 222; // ancho de la tarjeta mientras se ajusta su tiempo; el alto no cambia
+const hed = (cel, i) => `<div class="hed"><button data-h="-1" aria-label="Menos tiempo" ${cel.hold <= 1 ? 'disabled' : ''}>${ico('minus')}</button><span aria-live="polite"><b>${cel.hold}</b><small>fot.</small></span><button data-h="1" aria-label="Más tiempo">${ico('plus')}</button><button data-all class="${tAll ? 'on' : ''}" aria-pressed="${tAll}" title="Poner este tiempo a todos los dibujos">Todos</button><button data-more title="Más opciones del dibujo" aria-label="Más opciones del dibujo ${i + 1}">${ico('more')}</button></div>`;
 function renderCards(body) {
-  const L = AL(); const c = cur();
+  const L = AL(); const c = cur(); if (tEdit && (selMode || playing || c?.cel !== tEdit)) tEdit = null; if (!tEdit) { tAll = false; if (T.timeOn && !selMode && !playing && c) { tEdit = c.cel; tKey++; } }
   const sc = body.querySelector('.cards')?.scrollLeft || 0;
-  body.innerHTML = `<div class="cards" id="cards">${L.cels.map((cel, i) => `<div class="card ${c && c.i === i ? 'cur' : ''} ${sel.has(cel) ? 'sel' : ''}" data-i="${i}" style="width:${cardW(cel.hold)}px;--n:${cel.hold};--k:${c && c.i === i ? P.frame - c.start : 0}">
+  body.innerHTML = `<div class="cards" id="cards">${L.cels.map((cel, i) => `<div class="card ${c && c.i === i ? 'cur' : ''} ${sel.has(cel) ? 'sel' : ''} ${tEdit === cel ? 'ted' : ''}" data-i="${i}" style="width:${tEdit === cel ? Math.max(TW, cardW(cel.hold)) : cardW(cel.hold)}px;--n:${cel.hold};--k:${c && c.i === i ? P.frame - c.start : 0}">
       <div class="cth"><span data-th="${i}"></span><span class="num" ${cel.label ? `style="background:${cel.label};color:#fff"` : ''}>${i + 1}</span></div>
-      <div class="tk"><i></i></div><div class="hold"><b title="Escribir cuántos fotogramas dura">${holdText(cel.hold)}</b></div><i class="grip" title="Arrastra para darle más o menos tiempo"></i></div>`).join('')}
+      <div class="tk"><i></i></div><div class="hold"><b>${holdText(cel.hold)}</b></div>${tEdit === cel ? hed(cel, i) : '<i class="grip" title="Arrastra para darle más o menos tiempo"></i>'}</div>`).join('')}
     <button class="addcard" id="cdAdd" title="Agregar un dibujo en blanco" aria-label="Agregar un dibujo">${ico('plus')}</button></div>`;
   body.querySelectorAll('[data-th]').forEach((s) => { const i = +s.dataset.th; const cel = L.cels[i]; const t = thumbFor(i, cel); if (P.paper !== 'transparent') t.style.background = P.paper; s.replaceWith(t); });
   const cards = $('cards'); cards.scrollLeft = sc;
@@ -1370,12 +1399,11 @@ function renderCards(body) {
     const e = { target: downT && cards.contains(downT) ? downT : ev.target, shiftKey: ev.shiftKey }; downT = null; // donde cayó el dedo de verdad: Android corre el toque al botón más cercano
     if (e.target.closest('#cdAdd')) return addBlankEnd();
     const card = e.target.closest('.card'); if (!card) return; const i = +card.dataset.i; const cel = L.cels[i], was = cur()?.i === i && !playing;
-    const hb = e.target.closest('[data-h]'); if (hb) return setHold(cel, cel.hold + +hb.dataset.h);
-    if (was && e.target.closest('.hold b')) return promptBox('Tiempo del dibujo', '¿Cuántos fotogramas dura?', String(cel.hold), (v) => setHold(cel, parseInt(v) || 1));
-    if (!selMode && was) return cardMenu(i);
+    if (e.target.closest('.hed')) { const hb = e.target.closest('[data-h]'); if (hb) stepTime(+hb.dataset.h); else if (e.target.closest('[data-all]')) allTime(); else if (e.target.closest('[data-more]')) { closeTime(); cardMenu(i); } return; }
+    if (!selMode && was) { commitFloat(); return openTime(cel); } // el dibujo elegido: su tiempo se cambia ahí mismo
     stop(); commitFloat();
     if (selMode) { if (e.shiftKey && sel.size) { const ids = [...sel].map((x) => L.cels.indexOf(x)); const a = Math.min(...ids, i), b = Math.max(...ids, i); for (let k = a; k <= b; k++) sel.add(L.cels[k]); } else sel.has(cel) ? sel.delete(cel) : sel.add(cel); }
-    goCel(i); moved();
+    const ed = tEdit; tEdit = null; goCel(i); if (ed) refresh(); else moved();
   };
 }
 const tcache = new WeakMap();
@@ -1413,7 +1441,7 @@ function holdMenu(cards) {
     const roll = () => { if (!h) return; const r = cards.getBoundingClientRect(), v = h.x < r.left + 50 ? -9 : h.x > r.right - 50 ? 9 : 0; if (v) { cards.scrollLeft += v; place(); } h.raf = requestAnimationFrame(roll); }; roll();
   };
   cards.onpointerdown = (e) => {
-    heldT = false; downT = document.elementFromPoint(e.clientX, e.clientY) || e.target; quit(); const card = e.target.closest('.card'); if (!card || e.button) return; if (e.target.closest('.grip')) return dragHold(cards, card, e); if (downT.closest('.hold button,.cmore')) return;
+    heldT = false; downT = document.elementFromPoint(e.clientX, e.clientY) || e.target; quit(); const card = e.target.closest('.card'); if (!card || e.button) return; if (e.target.closest('.grip')) return dragHold(cards, card, e); if (downT.closest('.hed')) { const b = downT.closest('[data-h]'); if (b && !b.disabled) repeatStep(() => stepTime(+b.dataset.h)); return; }
     h = { i: +card.dataset.i, sx: e.clientX, sy: e.clientY, x: e.clientX, scroll: cards.scrollLeft, mouse: e.pointerType === 'mouse', ready: false }; t = setTimeout(() => { if (h) { h.ready = true; open(h.i); } }, 420);
   };
   cards.onpointermove = (e) => {
@@ -1433,8 +1461,8 @@ function reorder(idx, at) {
 function cardMenu(i) {
   stop(); commitFloat(); if (selMode && !sel.has(AL().cels[i])) sel.add(AL().cels[i]); goCel(i); refresh({ noPanel: true }); markPanel(); // sin redibujar las tarjetas: el dedo sigue encima
   const a = document.querySelector(`.card[data-i="${i}"]`); if (!a) return; const n = selIdx().length, N = AL().cels.length, cel = AL().cels[i];
-  const A = [['dup', 'Duplicar', duplicateCel], ['blank', 'En blanco después', insertBlank], ['prev', 'Mover antes', () => moveCel(-1), i === 0], ['next', 'Mover después', () => moveCel(1), i >= N - 1],
-    ['copy', 'Copiar', copyCels], ['paste', 'Pegar después', pasteCels, !clip], ['select', 'Elegir varios', () => { selMode = true; sel = new Set([cel]); renderPanel(); }], ['tag', 'Etiqueta', () => labelCels(document.querySelector('.card.cur') || $('bottom'))],
+  const A = [['clock', T.timeOn ? 'Desactivar tiempo' : 'Activar tiempo', () => timeMode(!T.timeOn)], ['dup', 'Duplicar', duplicateCel], ['blank', 'En blanco después', insertBlank], ['prev', 'Mover antes', () => moveCel(-1), i === 0], ['next', 'Mover después', () => moveCel(1), i >= N - 1],
+    ['copy', 'Copiar', copyCels], ['paste', 'Pegar después', pasteCels, !clip], ['select', 'Elegir varios', () => { selMode = true; tKey++; sel = new Set([cel]); renderPanel(); }], ['tag', 'Etiqueta', () => labelCels(document.querySelector('.card.cur') || $('bottom'))],
     ['replace', 'Cambiar por imagen', replaceDrawing], ['sort', n > 1 ? 'Invertir los elegidos' : 'Invertir todo', reverseCels], ['clear', 'Limpiar', clearDrawing], ['trash', n > 1 ? `Borrar los ${n}` : 'Borrar', deleteCels, false, 1]];
   const p = pop(a, `<h3>${n > 1 ? n + ' dibujos elegidos' : 'Dibujo ' + (i + 1)}</h3><div class="ctime"><button data-d="-1" aria-label="Menos tiempo">${ico('minus')}</button><span><b></b><small></small></span><button data-d="1" aria-label="Más tiempo">${ico('plus')}</button></div>
     <div class="cacts">${A.map(([ic, t, , off, red], k) => `<button data-k="${k}" ${off ? 'disabled' : ''} class="${red ? 'dangerTxt' : ''}">${ico(ic)}<span>${t}</span></button>`).join('')}</div>`, 'cpop');

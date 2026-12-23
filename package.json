@@ -1,13 +1,13 @@
 {
   "name": "protop",
   "productName": "Protop",
-  "version": "4.5.0",
+  "version": "4.6.0",
   "description": "Estudio de animación cuadro a cuadro: dibuja, dale tiempo y mira tus dibujos moverse.",
   "main": "desktop/main.js",
   "author": { "name": "Mayckol Mori · Arquizo", "email": "mayckol@arquizo.com" },
   "license": "UNLICENSED",
   "private": true,
-  "protop": { "minShell": "1.0.0", "notes": "Bote de pintura mucho más rápido que cierra solo los huecos de la línea, y todo el editor más fluido." },
+  "protop": { "minShell": "1.0.0", "notes": "El tiempo de cada dibujo se cambia ahí mismo, sin abrir ventanas, y puedes cambiarlo a todos de una sola vez." },
   "scripts": {
     "start": "electron .",
     "version-js": "node scripts/version.js",

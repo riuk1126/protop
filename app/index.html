@@ -53,7 +53,7 @@
     <button id="eHome" title="Volver a tus documentos" aria-label="Volver a tus documentos"></button><hr>
     <div id="rail"></div><hr>
     <button id="tUndo" title="Deshacer (Ctrl+Z)" aria-label="Deshacer"></button>
-    <button id="tRedo" title="Rehacer (Ctrl+Y)" aria-label="Rehacer"></button>
+    <button id="tRedo" title="Rehacer (Ctrl+Y)" aria-label="Rehacer"></button><button class="ib" id="tTime" title="Tiempo de los dibujos" aria-label="Tiempo de los dibujos" aria-pressed="false"></button>
   </nav>
   <header class="ed-top isl" id="topbar">
     <div class="et-c" id="stageBar"></div>
@@ -121,7 +121,7 @@
       </div>
       <div class="celbar" id="celBar"></div>
       <div class="panelbody" id="panelBody"></div>
-      <div class="ppick" id="pPick"><b id="pkN"></b><button id="pkL"></button><button id="pkR"></button><button id="pkCopy"></button><button id="pkLab"></button><button class="dangerTxt" id="pkDel"></button><button class="accent" id="pkOk">Listo</button></div>
+      <div class="ppick" id="pPick"><b id="pkN"></b><button id="pkAll" title="Elegir todos los dibujos">Todos</button><span class="pkt" id="pkT" role="group" aria-label="Tiempo de los elegidos"><button id="pkM" aria-label="Menos tiempo"></button><b id="pkH"></b><button id="pkP" aria-label="Más tiempo"></button></span><button id="pkL"></button><button id="pkR"></button><button id="pkCopy"></button><button id="pkLab"></button><button class="dangerTxt" id="pkDel"></button><button class="accent" id="pkOk">Listo</button></div>
       <div class="fr">
         <select id="pFps" title="Velocidad: fotogramas por segundo" aria-label="Velocidad"></select><button class="ib" id="pLoop" title="Repetir" aria-label="Repetir"></button>
         <button class="ib" id="pCine" title="Ver en pantalla completa" aria-label="Ver en pantalla completa"></button><button class="ib" id="pHide" title="Ocultar o mostrar los dibujos" aria-label="Ocultar o mostrar los dibujos"></button>
