@@ -34,39 +34,18 @@
 
 <!-- ===== INICIO ===== -->
 <section id="home" class="screen hide">
-  <nav class="hnav" aria-label="Secciones">
+  <header class="htop">
     <div class="brand" id="hBrand"></div>
-    <button data-hv="start" class="on"></button>
-    <button data-hv="open"></button>
-    <button data-hv="learn"></button>
-    <div class="sp"></div>
-    <button class="upd hide" id="hUpd"></button>
-    <button class="sync" id="hSync"></button>
-    <button class="acct" id="hAcct" aria-label="Tu cuenta, ajustes y ayuda"></button>
-  </nav>
+    <nav class="htabs" aria-label="Secciones"><button data-hv="start">Inicio</button><button data-hv="open">Abrir</button><button data-hv="learn">Aprender</button></nav>
+    <div class="hact"><button id="hNew"></button><button id="hOpenFile"></button><button id="hPhotos"></button></div>
+  </header>
   <main class="hmain" id="hMain">
-    <div class="hv" id="hvStart">
-      <h1 id="hHello">Hola</h1>
-      <div class="hact">
-        <button id="hNew" class="go"></button>
-        <button id="hOpenFile"></button>
-        <button id="hPhotos"></button>
-        <button id="hCam"></button>
-      </div>
-      <h2 id="hRec">Recientes</h2>
-      <div class="pgrid big" id="pgrid"></div>
-    </div>
-    <div class="hv hide" id="hvOpen">
-      <div class="hvh"><h1>Abrir</h1><input id="hSearch" type="search" placeholder="Buscar un proyecto" aria-label="Buscar proyectos"><button id="hOpen2"></button></div>
-      <div class="pgrid" id="pall"></div>
-    </div>
-    <div class="hv hide" id="hvLearn">
-      <h1>Aprender</h1>
-      <div class="lgrid" id="lGrid"></div>
-      <h2>Cómo se usa Protop</h2>
-      <div class="lhelp" id="lHelp"></div>
-    </div>
+    <div class="hv" id="hvStart"><div class="pgrid big" id="pgrid"></div></div>
+    <div class="hv hide" id="hvOpen"><input id="hSearch" type="search" placeholder="Buscar" aria-label="Buscar proyectos"><div class="pgrid" id="pall"></div></div>
+    <div class="hv hide" id="hvLearn"><div class="lgrid" id="lGrid"></div><div class="lhelp" id="lHelp"></div></div>
   </main>
+  <div class="hbl"><button class="ib" id="hSettings" title="Ajustes y cuenta" aria-label="Ajustes y cuenta"></button><button class="ib" id="hInfo" title="Privacidad y términos" aria-label="Privacidad y términos"></button></div>
+  <div class="hbr"><button class="sync" id="hSync"></button><button class="upd hide" id="hUpd"></button></div>
 </section>
 
 <!-- ===== EDITOR: una sola pantalla para tablet y computadora ===== -->
@@ -166,7 +145,6 @@
 <input type="file" id="fImgs" accept="image/*" multiple hidden>
 <input type="file" id="fImg1" accept="image/*" hidden>
 <input type="file" id="fPhotos" accept="image/*" multiple hidden>
-<input type="file" id="fCam" accept="image/*" capture="environment" hidden>
 <input type="file" id="fBrush" multiple hidden>
 <input type="file" id="fVideo" accept="video/*" hidden>
 <input type="file" id="fProj" accept=".protop,.zip,application/zip,image/*" hidden>

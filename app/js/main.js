@@ -11,7 +11,7 @@ import { S, applyTheme, applyLayout } from './settings.js';
 import { openEditor, closeEditor, bindFileInputs, syncTools, fit, renderPanel } from './editor.js';
 import * as sync from './sync.js';
 import { LESSONS, playLesson, lessonProject, openLesson } from './learn.js';
-import { takePhotos, pick } from './camera.js';
+import { PRIVACY, TERMS } from './legal.js';
 
 let user = null;
 let update = null;
@@ -83,15 +83,14 @@ async function verifyAccount() {
 async function goHome() {
   if (!$('editor').classList.contains('hide')) { await closeEditor(); }
   document.body.classList.remove('focus', 'cine');
+  $('toast').classList.remove('show');
   show('home');
   $('hBrand').innerHTML = logoSVG();
-  const first = (user.name || user.email).split(' ')[0];
-  $('hHello').textContent = `Hola, ${first}`;
-  $('hAcct').innerHTML = `<b>${esc((user.name || user.email)[0].toUpperCase())}</b><span>${esc(first)}</span>`;
   homeView('start');
   await renderProjects();
   sync.setOpen(null); sync.kick(300);
 }
+function legal([t, h]) { modal(`<h2>${t}</h2><div class="legal">${h}</div><div class="mbtns"><button class="primary" data-close>Listo</button></div>`, { wide: true }); }
 function homeView(v) {
   document.querySelectorAll('[data-hv]').forEach((b) => { b.classList.toggle('on', b.dataset.hv === v); b.setAttribute('aria-current', b.dataset.hv === v ? 'page' : 'false'); });
   for (const [k, id] of [['start', 'hvStart'], ['open', 'hvOpen'], ['learn', 'hvLearn']]) $(id).classList.toggle('hide', k !== v);
@@ -116,7 +115,7 @@ async function renderProjects() {
   const card = (p) => `<div class="pcard" data-id="${esc(p.id)}" tabindex="0" role="button" aria-label="Abrir ${esc(p.name)}"><div class="th">${img(p)}</div>
     <div class="pi"><div><div class="pn">${esc(p.name)}</div><div class="pm">${long(p)} · ${when(p.updated)}</div></div>
     <button class="ib" data-more title="Opciones" aria-label="Opciones de ${esc(p.name)}">${ico('more')}</button></div></div>`;
-  $('hRec').classList.toggle('hide', !list.length); $('pgrid').innerHTML = list.slice(0, 6).map(card).join('');
+  $('pgrid').innerHTML = list.slice(0, 9).map(card).join('') || '<button class="hfirst" id="hFirst">' + ico('plus') + '<span>Tu primera animación</span></button>'; if ($('hFirst')) $('hFirst').onclick = newProject;
   const all = q ? list.filter((p) => plain(p.name).includes(q)) : list;
   $('pall').innerHTML = all.map(card).join('') || `<div class="pempty">${q ? 'No hay proyectos con ese nombre.' : 'Aquí van a estar todos tus proyectos.'}</div>`;
 }
@@ -279,18 +278,17 @@ function bindStatic() {
   $('hSync').onclick = $('eSync').onclick = () => { sync.syncAll(); toast(navigator.onLine ? 'Sincronizando con tu cuenta…' : 'Sin internet: se sincroniza cuando vuelva la conexión'); };
   $('lgForm').addEventListener('submit', submitLogin);
   $('lgForgot').onclick = forgot;
-  const tile = (id, i, t) => ($(id).innerHTML = ico(i) + `<span>${t}</span>`);
-  tile('hNew', 'plus', 'Nuevo'); tile('hOpenFile', 'folder', 'Carpeta'); tile('hPhotos', 'image', 'Fotos'); tile('hCam', 'photo', 'Cámara'); $('hOpen2').innerHTML = ico('folder') + 'Buscar en carpetas';
-  document.querySelectorAll('[data-hv]').forEach((b) => { const [i, t] = { start: ['home', 'Inicio'], open: ['folder', 'Abrir'], learn: ['learn', 'Aprender'] }[b.dataset.hv]; b.innerHTML = ico(i) + `<span>${t}</span>`; b.onclick = () => homeView(b.dataset.hv); });
-  $('hPhotos').onclick = () => pick('fPhotos', fromPhotos); $('hCam').onclick = () => takePhotos(fromPhotos);
+  const tile = (id, i, t) => { $(id).innerHTML = ico(i) + `<span>${t}</span>`; $(id).title = t; };
+  tile('hNew', 'plus', 'Nuevo'); tile('hOpenFile', 'folder', 'Carpeta'); tile('hPhotos', 'image', 'Fotos');
+  document.querySelectorAll('[data-hv]').forEach((b) => (b.onclick = () => homeView(b.dataset.hv)));
+  const pick = (id, fn) => { const i = $(id); i.onchange = () => { const f = [...i.files]; i.value = ''; if (f.length) fn(f); }; i.click(); };
+  $('hSettings').innerHTML = ico('wrench'); $('hSettings').onclick = settings; $('hInfo').innerHTML = ico('help');
+  $('hInfo').onclick = (e) => menu(e.currentTarget, [{ icon: 'lock', label: 'Política de privacidad', run: () => legal(PRIVACY) }, { icon: 'paper', label: 'Términos y condiciones', run: () => legal(TERMS) }]);
+  $('hPhotos').onclick = () => pick('fPhotos', fromPhotos);
   $('hNew').onclick = newProject;
-  $('hOpenFile').onclick = $('hOpen2').onclick = () => $('fProj').click();
+  $('hOpenFile').onclick = () => $('fProj').click();
   $('fProj').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f && /^image\//.test(f.type)) fromPhotos([f]); else openFile(f); };
   $('home').ondragover = (e) => e.preventDefault(); $('home').ondrop = (e) => { e.preventDefault(); const f = [...e.dataTransfer.files]; if (!f.length) return; if (/\.(protop|zip)$/i.test(f[0].name)) openFile(f[0]); else fromPhotos(f); };
-  $('hAcct').onclick = (e) => menu(e.currentTarget, [
-    { icon: 'gear', label: 'Ajustes', run: settings }, { icon: S.theme === 'dark' ? 'sun' : 'moon', label: S.theme === 'dark' ? 'Tema claro' : 'Tema oscuro', run: toggleTheme }, { icon: 'help', label: 'Ayuda', run: help }, { icon: 'refresh', label: 'Buscar actualización', run: () => (update ? updateBox() : checkUpdates(true)) }, '-',
-    { icon: 'logout', label: 'Cerrar sesión', run: async () => { await auth.logout(); user = null; showLogin(); } },
-  ]);
   $('hSearch').oninput = () => renderProjects();
   $('pgrid').onkeydown = $('pall').onkeydown = (e) => { if (e.key === 'Enter' && e.target.matches('.pcard')) openProject(e.target.dataset.id); };
   $('pgrid').onclick = $('pall').onclick = (e) => {

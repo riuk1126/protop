@@ -6,7 +6,6 @@ import { customBrushes, deleteBrush, importBrushFile, saveBrushes, onBrushes } f
 import { brushEditor } from './brushedit.js';
 import { regions, readColors, matchColors } from './paint.js';
 import * as PR from './project.js';
-import { takePhotos } from './camera.js';
 import { S, applyLayout } from './settings.js';
 import { openExport } from './exporter.js';
 
@@ -832,7 +831,7 @@ function mainMenu(a) {
   const dark = S.theme === 'dark', full = () => { document.body.classList.add('focus'); $('cineX').classList.remove('hide'); setTimeout(fit, 30); };
   const G = [
     ['Proyecto', [['plus', 'Nuevo proyecto', () => hooks.onNew?.()], ['dup', 'Duplicar este', async () => { await saveNow(); await PR.duplicate(P.id, P.owner); toast('Copia creada en tus proyectos'); }], ['folder', 'Abrir archivo .protop', () => hooks.onOpenFile?.()], ['share', 'Guardar una copia .protop', () => openExport(api, 'project')]]],
-    ['Traer', [['image', 'Fotos o dibujos', importImages], ['photo', 'Cámara', () => takePhotos((f) => { imp = { w: false, g: false, f: true }; onImages(f); })], ['replace', 'Cambiar este dibujo por una imagen', replaceDrawing], ['video', 'Video para calcar', importVideo]]],
+    ['Traer', [['image', 'Fotos o dibujos', importImages], ['replace', 'Cambiar este dibujo por una imagen', replaceDrawing], ['video', 'Video para calcar', importVideo]]],
     ['Ver', [['focus', 'Solo el lienzo', full], ['fit', 'Ajustar a la pantalla', fit], ['mirror', view.m < 0 ? 'Quitar el espejo' : 'Espejo', mirror], ['rotate', 'Enderezar el lienzo', () => rotateTo(0)], ['target', 'Guías', () => guidesPop(a)], ['paper', 'Papel', () => paperPop(a)]]],
     ['Protop', [[dark ? 'sun' : 'moon', dark ? 'Tema claro' : 'Tema oscuro', () => hooks.onTheme?.()], ['gear', 'Ajustes', () => hooks.onSettings?.()], ['help', 'Ayuda', () => hooks.onHelp?.()], ['refresh', 'Buscar actualización', () => hooks.onUpdate?.()]]],
   ];
