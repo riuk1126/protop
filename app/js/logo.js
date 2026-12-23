@@ -6,11 +6,11 @@ const SQ = 'M2848.84 1640.59l1000.15 0c254.11,0 462.01,207.910 462.01,462.01l0 1
 export const COLORS = { light: '#E6ECEC', red: '#FF405F', blue: '#4342FF' };
 
 // tile = con el fondo gris claro redondeado; sin tile = solo pelota y cuadro
-export function logoSVG({ tile = true, cls = '' } = {}) {
+export function logoSVG({ tile = true, cls = '', mono = '' } = {}) {
   return `<svg class="plogo ${cls}" viewBox="${tile ? '0 0 5951.59 5951.59' : '700 450 3700 4400'}" aria-label="Protop" role="img">
     ${tile ? `<path class="pl-bg" fill="${COLORS.light}" d="${BG}"/>` : ''}
     <circle class="pl-ring" cx="1650" cy="2000" r="420" fill="none" stroke="${COLORS.red}" stroke-width="90"/>
-    <g class="pl-sq"><path fill="${COLORS.blue}" d="${SQ}"/></g>
-    <g class="pl-ball"><path fill="${COLORS.red}" d="${BALL}"/></g>
+    <g class="pl-sq"><path fill="${mono || COLORS.blue}" d="${SQ}"/></g>
+    <g class="pl-ball"><path fill="${mono || COLORS.red}" d="${BALL}"/></g>
   </svg>`;
 }

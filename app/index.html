@@ -35,17 +35,16 @@
 <!-- ===== INICIO ===== -->
 <section id="home" class="screen hide">
   <header class="htop">
-    <div class="brand" id="hBrand"></div>
-    <nav class="htabs" aria-label="Secciones"><button data-hv="start">Inicio</button><button data-hv="open">Abrir</button><button data-hv="learn">Aprender</button></nav>
-    <div class="hact"><button id="hNew"></button><button id="hOpenFile"></button><button id="hPhotos"></button></div>
+    <div class="brand hbox" id="hBrand"></div>
+    <nav class="htabs hbox" aria-label="Secciones"><button data-hv="open">Abrir documentos</button><button data-hv="learn">Aprender</button></nav>
+    <div class="hact hbox"><button id="hOpenFile"></button><button id="hPhotos"></button><button id="hNew" class="plus"></button></div>
   </header>
   <main class="hmain" id="hMain">
-    <div class="hv" id="hvStart"><div class="pgrid big" id="pgrid"></div></div>
-    <div class="hv hide" id="hvOpen"><input id="hSearch" type="search" placeholder="Buscar" aria-label="Buscar proyectos"><div class="pgrid" id="pall"></div></div>
+    <div class="hv" id="hvOpen"><input id="hSearch" class="hide" type="search" placeholder="Buscar" aria-label="Buscar proyectos"><div class="pgrid" id="pgrid"></div></div>
     <div class="hv hide" id="hvLearn"><div class="lgrid" id="lGrid"></div><div class="lhelp" id="lHelp"></div></div>
   </main>
-  <div class="hbl"><button class="ib" id="hSettings" title="Ajustes y cuenta" aria-label="Ajustes y cuenta"></button><button class="ib" id="hInfo" title="Privacidad y términos" aria-label="Privacidad y términos"></button></div>
-  <div class="hbr"><button class="sync" id="hSync"></button><button class="upd hide" id="hUpd"></button></div>
+  <div class="hbl hbox"><button id="hSettings" title="Ajustes y cuenta" aria-label="Ajustes y cuenta"></button><button id="hInfo" title="Privacidad y términos" aria-label="Privacidad y términos"></button></div>
+  <div class="hbr"><button class="upd hide" id="hUpd"></button><button class="sync" id="hSync"></button></div>
 </section>
 
 <!-- ===== EDITOR: una sola pantalla para tablet y computadora ===== -->
