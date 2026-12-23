@@ -1,11 +1,13 @@
 // Modelo del proyecto: capas, dibujos (cels) y su tiempo en pantalla (hold)
 import { mk, uid } from './ui.js';
 import * as store from './store.js';
+import { Cel, BIG, pack, pixels, forget } from './cels.js';
 
 export function newCel(P, src) {
-  const c = mk(P.w, P.h);
-  if (src) c.getContext('2d').drawImage(src, 0, 0);
-  return { id: uid(), c, hold: 1, label: null, dirty: true, v: uid(), uv: null };
+  const n = new Cel({ id: uid(), v: uid(), dirty: true, w: P.w, h: P.h });
+  if (src instanceof Cel) { if (src.w === P.w && src.h === P.h) src.copyTo(n); else n.c.getContext('2d').drawImage(src.c, 0, 0); } else if (src) n.c.getContext('2d').drawImage(src, 0, 0);
+  else n.setBlank();
+  return n;
 }
 export function newLayer(P, name) { return { id: uid(), name, visible: true, opacity: 1, locked: false, cels: [] }; }
 
@@ -36,20 +38,31 @@ export function celAt(L, f) {
 export function celStart(L, i) { let s = 0; for (let k = 0; k < i; k++) s += L.cels[k].hold; return s; }
 
 /* ---------- guardar y abrir ---------- */
-const blobOf = (c) => new Promise((r) => c.toBlob(r, 'image/png'));
-const BIG = 1920 * 1200; let probe = null;
-async function toCanvas(blob, w, h) {
-  const c = mk(w, h); if (!blob) return c;
+// El PNG se hace en segundo plano: toBlob espera ratos libres y podía tardar 1 segundo por dibujo
+let wk = null, wn = 0; const wait = new Map();
+const plainPng = (c) => new Promise((r) => c.toBlob(r, 'image/png'));
+async function blobOf(c) {
+  if (!window.OffscreenCanvas || !window.Worker || wk === false) return plainPng(c);
+  const shot = createImageBitmap(c); // la foto se toma ya; lo que dibujes después entra en el siguiente guardado
   try {
-    const b = await createImageBitmap(blob);
-    if (w * h > BIG) { // en 4K cada dibujo pesa 33 MB: los vacíos se dejan sin usar memoria
-      if (!probe || probe.canvas.width !== w || probe.canvas.height !== h) probe = mk(w, h).getContext('2d', { willReadFrequently: true });
-      probe.clearRect(0, 0, w, h); probe.drawImage(b, 0, 0); if (!new Uint32Array(probe.getImageData(0, 0, w, h).data.buffer).some((v) => v)) { b.close?.(); return c; }
-    }
-    c.getContext('2d').drawImage(b, 0, 0); b.close?.();
+    const bmp = await shot;
+    if (!wk) { wk = new Worker(new URL('./png-worker.js', import.meta.url)); wk.onmessage = ({ data }) => { const w = wait.get(data.id); wait.delete(data.id); w?.(data.blob || null); }; wk.onerror = () => { wk = false; for (const w of wait.values()) w(null); wait.clear(); }; }
+    const id = ++wn, blob = await new Promise((r) => { wait.set(id, r); setTimeout(() => { if (wait.delete(id)) r(null); }, 10000); wk.postMessage({ id, bmp }, [bmp]); }); if (blob) return blob;
   } catch (e) {}
-  return c;
+  return plainPng(c);
 }
+let emptyPng = { k: '', b: null };
+async function pngOf(cel) { // todos los dibujos vacíos comparten el mismo archivo
+  if (cel.blank !== true) return blobOf(cel.c); const k = cel.w + 'x' + cel.h; if (emptyPng.k !== k) emptyPng = { k, b: await blobOf(mk(cel.w, cel.h)) }; return emptyPng.b;
+}
+// abre un dibujo guardado; si no caben todos a la vez, queda comprimido hasta que se use
+async function openCel(o, blob, w, h, cold) {
+  const cel = new Cel({ ...o, w, h }); if (!blob) return cel.setBlank(); let b;
+  try { b = await createImageBitmap(blob); } catch (e) { return cel; }
+  if (cold && b.width === w && b.height === h) cel.setPacked(pack(pixels(b)), b); else cel.c.getContext('2d').drawImage(b, 0, 0);
+  b.close?.(); return cel;
+}
+const isCold = (w, h, n) => w * h > BIG || w * h * 4 * n > 200e6;
 export function meta(P) {
   return {
     id: P.id, owner: P.owner, name: P.name, w: P.w, h: P.h, fps: P.fps, paper: P.paper, paperTex: P.paperTex, mode: P.mode || 'capas', folder: P.folder || null,
@@ -63,7 +76,7 @@ export async function save(P, thumb, fromSync) {
   const ids = new Set();
   for (const L of P.layers) for (const c of L.cels) {
     ids.add(c.id);
-    if (c.dirty) { c.dirty = false; await store.putBlob(P.id + ':' + c.id, await blobOf(c.c)); }
+    if (c.dirty || (P._saved && !P._saved.has(c.id))) { c.dirty = false; const b = await pngOf(c); if (!b) { c.dirty = true; throw new Error('No se pudo preparar el dibujo'); } await store.putBlob(P.id + ':' + c.id, b); }
   }
   for (const id of P._saved || []) if (!ids.has(id)) await store.delBlob(P.id + ':' + id);
   P._saved = ids;
@@ -71,12 +84,13 @@ export async function save(P, thumb, fromSync) {
   if (!fromSync) window.dispatchEvent(new CustomEvent('protop:saved', { detail: { id: P.id } }));
 }
 export async function load(id, onProgress) {
+  forget();
   const m = await store.getProject(id); if (!m) return null;
   const P = { ...m, layers: [] }; delete P.thumb;
-  const total = m.layers.reduce((s, L) => s + L.cels.length, 0) || 1; let n = 0;
+  const total = m.layers.reduce((s, L) => s + L.cels.length, 0) || 1, cold = isCold(m.w, m.h, total); let n = 0;
   for (const Lm of m.layers) {
     const L = { ...Lm, cels: [] };
-    for (const cm of Lm.cels) { L.cels.push({ ...cm, v: cm.v || cm.id, c: await toCanvas(await store.getBlob(m.id + ':' + cm.id), m.w, m.h), dirty: false }); onProgress?.(++n / total); }
+    for (const cm of Lm.cels) { L.cels.push(await openCel({ ...cm, v: cm.v || cm.id, dirty: false }, await store.getBlob(m.id + ':' + cm.id), m.w, m.h, cold)); onProgress?.(++n / total); }
     P.layers.push(L);
   }
   P._saved = new Set(P.layers.flatMap((L) => L.cels.map((c) => c.id)));
@@ -101,7 +115,7 @@ export async function toFile(P, onProgress) {
   const zip = new window.JSZip(); const m = meta(P); m.app = 'protop'; m.v = 1;
   zip.file('proyecto.json', JSON.stringify(m));
   const all = P.layers.flatMap((L) => L.cels); let n = 0;
-  for (const c of all) { zip.file('dibujos/' + c.id + '.png', await blobOf(c.c)); onProgress?.(++n / all.length * 0.7); }
+  for (const c of all) { zip.file('dibujos/' + c.id + '.png', await pngOf(c)); onProgress?.(++n / all.length * 0.7); }
   return zip.generateAsync({ type: 'blob', compression: 'STORE' }, (e) => onProgress?.(0.7 + e.percent / 333));
 }
 export async function fromFile(file, owner, onProgress) {
@@ -109,12 +123,12 @@ export async function fromFile(file, owner, onProgress) {
   const m = JSON.parse(await zip.file('proyecto.json').async('string'));
   if (m.app !== 'protop') throw new Error('No es un proyecto de Protop');
   const P = { ...m, id: uid(), owner, layers: [], created: Date.now(), rev: 0 };
-  const total = m.layers.reduce((s, L) => s + L.cels.length, 0) || 1; let n = 0;
+  const total = m.layers.reduce((s, L) => s + L.cels.length, 0) || 1, cold = isCold(m.w, m.h, total); let n = 0;
   for (const Lm of m.layers) {
     const L = { ...Lm, id: uid(), cels: [] };
     for (const cm of Lm.cels) {
       const f = zip.file('dibujos/' + cm.id + '.png');
-      L.cels.push({ id: uid(), v: uid(), uv: null, hold: cm.hold || 1, label: cm.label || null, c: await toCanvas(f ? await f.async('blob') : null, m.w, m.h), dirty: true });
+      L.cels.push(await openCel({ id: uid(), v: uid(), hold: cm.hold, label: cm.label || null, dirty: true }, f ? await f.async('blob') : null, m.w, m.h, cold));
       onProgress?.(++n / total);
     }
     P.layers.push(L);
