@@ -1,7 +1,7 @@
 // Arranque de Protop: pantalla de carga → inicio de sesión → proyectos → editor
 import { $, esc, ico, toast, modal, closeModal, confirmBox, promptBox, menu, sleep } from './ui.js';
 import { logoSVG } from './logo.js';
-import { mountSplash } from './splash.js';
+import { mountSplash, introDone } from './splash.js';
 import { VERSION } from './version.js';
 import * as auth from './auth.js';
 import * as store from './store.js';
@@ -22,12 +22,14 @@ const show = (id) => ['login', 'home', 'editor'].forEach((s) => $(s).classList.t
 async function boot() {
   applyTheme(); applyLayout();
   // la escena de carga ocupa toda la pantalla; en la computadora empezó en su ventana y aquí solo se abre
-  const sp = $('splash'), scene = mountSplash(sp, VERSION, { start: plat.desktop ? 9 : 0 }); sp.onpointerdown = () => { scene.skip(); setTimeout(() => (sp.dataset.skip = 1), 500); };
+  const sp = $('splash'), scene = mountSplash(sp, VERSION), skip = () => { scene.skip(); setTimeout(() => (sp.dataset.skip = 1), 700); }; sp.onpointerdown = skip;
+  if (plat.desktop) { const link = (v) => { try { const o = JSON.parse(v || 'null'); if (o && Date.now() - o.began < 20000) { scene.sync(o); if (o.skip) skip(); } } catch (e) {} }; const o = localStorage.getItem('protop-splash'); try { if (o && Date.now() - JSON.parse(o).began < 2500) link(o); } catch (e) {} addEventListener('storage', (e) => { if (e.key === 'protop-splash') link(e.newValue); }); }
   const t0 = performance.now();
   await store.openStore(); store.persist();
   bindFileInputs(); bindStatic(); paintUpd(false);
   user = auth.current();
-  const wait = plat.desktop ? 3500 : (scene.total + 0.25) * 1000; while (performance.now() - t0 < wait && !sp.dataset.skip) await sleep(40);
+  const least = plat.desktop ? 3500 : 0; while ((performance.now() - t0 < least || !scene.over()) && !sp.dataset.skip) await sleep(40);
+  introDone();
   setTimeout(() => scene.out(), 60);
   if (user) { goHome(); verifyAccount(); } else showLogin();
   plat.appReady();

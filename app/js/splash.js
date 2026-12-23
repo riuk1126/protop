@@ -1,75 +1,130 @@
-// Pantalla de carga a pantalla completa: una estrella gira cuadro a cuadro en una tira de hojas (boceto, vector, color);
-// la tira se junta en una sola hoja, el fondo violeta aparece y la estrella sale del papel dejando su hueco: ese es el logo.
-// Es la misma escena en la tablet, en la ventana de carga de la computadora y en el navegador.
+// Animación de inicio con Fenso: lo dibujan en boceto, enrollado y dormido; despierta, se da cuenta de que está vivo, corre mientras pasa a vector y a color,
+// da una vuelta en el aire, su cola de fuego dibuja un círculo y de ahí sale el logo.
 import { TILE, SQ, STAR } from './logo.js';
-const BACK = '#161616', INK = '#1b1b1b', VIOLET = '#7545F9', SOFT = '#b9a3ff', PENCIL = '#7a7a7a', PAPER = '#FEFEFE';
-const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
-const out3 = (t) => 1 - Math.pow(1 - cl(t), 3), inOut = (t) => { t = cl(t); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
-const back = (t, c = 1.5) => { t = cl(t); return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
-// tiempos en segundos
-const N = 6, STEP = 0.155, F0 = 0.1, JOIN = F0 + N * STEP + 0.12, TILE_AT = JOIN + 0.4, OUT = TILE_AT + 0.12, NAME = OUT + 0.42, END = 3.1;
-// medidas del logo en las unidades de su SVG: cuadrado, hueco (la estrella un cuadro antes) y estrella
-const U = 2769.3, Q = { x: 726.92, y: 732.73, s: 1295.15, r: 275 }, A = { x: 1587.4, y: 1535.5 }, B = { x: 1854.6, y: 1647.2 }, TILT = 34.03;
+import { drawFenso, pencil, flat, S as PARTS, TAU } from './fenso.js';
+const BACK = '#161616', PAPER = '#FBFAF6', V = '#7545F9';
+const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, seg = (t, a, b) => cl((t - a) / (b - a));
+const io = (t) => { t = cl(t); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }, out = (t) => 1 - Math.pow(1 - cl(t), 3), back = (t, c = 1.7) => { t = cl(t); return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+const WAKE = 1.6, RISE = 2.42, SHAKE = 3.02, HOP = 3.33, GO = 3.66, VEC = 4.35, COL = 4.95, STOP = 5.5, NOTICE = 5.86, WIG = 6.42, WHIRL = 6.8, LOGO = 8.2, NAME = 8.6, LAND = 8.78, END = 10.4;
+const F = 2.35, FPS = 24; // pasos por segundo y cuadros por segundo del dibujo
 
-export function mountSplash(host, version, { start = 0 } = {}) {
+// La historia completa sale una sola vez en cada equipo; después, solo el final (la llama, el logo y el guiño).
+const KEY = 'protop-intro-fenso', CUT = 7.2;
+export const introSeen = () => { try { return !!localStorage.getItem(KEY); } catch (e) { return false; } };
+export const introDone = () => { try { localStorage.setItem(KEY, '1'); } catch (e) {} };
+
+export function mountSplash(host, version, { clock, short = introSeen(), began } = {}) {
   const c = document.createElement('canvas'); c.className = 'sp-c'; c.setAttribute('aria-label', 'Protop'); host.replaceChildren(c);
-  const x = c.getContext('2d'), still = matchMedia('(prefers-reduced-motion:reduce)').matches, pSq = new Path2D(SQ), pStar = new Path2D(STAR), pTile = new Path2D(TILE), font = 'Outfit,system-ui,sans-serif';
+  const main = c.getContext('2d'), off = document.createElement('canvas'), pen = off.getContext('2d'); let x = main; const still = matchMedia('(prefers-reduced-motion:reduce)').matches, pSq = new Path2D(SQ), pStar = new Path2D(STAR), pTile = new Path2D(TILE), font = 'Outfit,system-ui,sans-serif';
   let W = 0, H = 0, u = 0, raf = 0, leave = 0;
-  const size = () => { const d = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; u = Math.min(W * 0.78, H); c.width = W * d; c.height = H * d; x.setTransform(d, 0, 0, d, 0, 0); };
+  // grano del papel: muerde el grafito como en una hoja de verdad
+  const G = 384, tooth = document.createElement('canvas'), grain = document.createElement('canvas'); let drawn = -1;
+  { const rnd = (() => { let a = 7; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; })(), f = new Float32Array(G * G).map(() => rnd()), blur = (s, k) => { const o = new Float32Array(G * G); for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { let v = 0; for (let b = -k; b <= k; b++) for (let a = -k; a <= k; a++) v += s[((j + b + G) % G) * G + (i + a + G) % G]; o[j * G + i] = v / ((2 * k + 1) ** 2); } return o; }, b1 = blur(f, 1), b3 = blur(f, 4);
+    for (const [cv, fn] of [[tooth, (i) => { const v = (b1[i] - 0.5) * 2.6 + (b3[i] - 0.5) * 1.6 + (f[i] - 0.5) * 0.9; return [0, 0, 0, cl(0.3 + v * 0.8, 0, 0.9) * 255]; }], [grain, (i) => { const v = (b1[i] - 0.5) * 1.5 + (b3[i] - 0.5) * 0.8; return v > 0 ? [120, 100, 70, v * 32] : [255, 255, 255, -v * 90]; }]]) { cv.width = cv.height = G; const g = cv.getContext('2d'), im = g.createImageData(G, G); for (let i = 0; i < G * G; i++) im.data.set(fn(i), i * 4); g.putImageData(im, 0, 0); } }
+  const size = () => { W = innerWidth; H = innerHeight; const d = Math.min(2, devicePixelRatio || 1, Math.max(1, Math.sqrt(2.3e6 / (W * H)))); u = Math.min(W * 0.8, H); c.width = W * d; c.height = H * d; main.setTransform(d, 0, 0, d, 0, 0); off.width = c.width; off.height = c.height; pen.setTransform(d, 0, 0, d, 0, 0); drawn = -1; };
   size(); addEventListener('resize', size); document.fonts?.load?.('700 80px Outfit').catch(() => {});
-  let t0 = performance.now() - (still ? END : start) * 1000;
-  // estrella con centro en (px, py), girada «deg» grados; k = escala
-  const star = (px, py, deg, k, fn) => { x.save(); x.translate(px, py); x.rotate((deg - TILT) * Math.PI / 180); x.scale(k, k); x.translate(-B.x, -B.y); fn(); x.restore(); };
-  // cada dibujo de la tira, en unidades del cuadrado: la estrella sube, gira y baja
-  const pose = (i) => { const p = i / (N - 1); return { x: Q.x + Q.s * mix(0.34, 0.6645, p), y: Q.y + Q.s * (mix(0.66, 0.62, p) - Math.sin(p * Math.PI) * 0.26), a: -180 + 180 * p, k: mix(0.5, 1, p) }; };
-  // hoja i en su sitio; s = lado en pantalla
-  function sheet(i, X, Y, s, a = 1) {
-    const m = i >> 1, g = pose(i); x.save(); x.globalAlpha = a; x.translate(X, Y); x.scale(s / Q.s, s / Q.s); x.translate(-Q.x, -Q.y);
-    x.beginPath(); x.roundRect(Q.x, Q.y, Q.s, Q.s, Q.r); x.fillStyle = PAPER; x.fill(); x.clip(); x.lineJoin = 'round';
-    if (i) { const q = pose(i - 1); star(q.x, q.y, q.a, q.k, () => { x.globalAlpha = a * 0.55; x.strokeStyle = m === 2 ? SOFT : '#b5b5b5'; x.lineWidth = 16 / q.k; x.stroke(pStar); x.globalAlpha = a; }); }
-    if (m === 0) for (let k = 0; k < 3; k++) star(g.x + [0, 14, -12][k], g.y + [0, -10, 13][k], g.a + [0, 3, -3.5][k], g.k * [1, 1.03, 0.97][k], () => { x.globalAlpha = a * [0.9, 0.5, 0.4][k]; x.strokeStyle = PENCIL; x.lineWidth = 15 / g.k; x.stroke(pStar); });
-    else star(g.x, g.y, g.a, g.k, () => { if (m === 2) { x.fillStyle = VIOLET; x.fill(pStar); } else { x.strokeStyle = INK; x.lineWidth = 30 / g.k; x.stroke(pStar); } });
+  let from = still ? END : short ? CUT : 0, t0 = performance.now() - from * 1000 - (began ? Math.max(0, Date.now() - began) : 0); const time = () => (performance.now() - t0) / 1000;
+  // Fenso con los pies en (px, py); s = tamaño, rot = giro alrededor de los pies
+  const fenso = (px, py, s, rot, o) => { x.save(); x.translate(px, py); x.rotate(rot); x.scale(s * (o.sx || 1), s * (o.sy || 1)); x.translate(-690, -1150); drawFenso(x, o); x.restore(); };
+  function ground(t, d, gy, col, a) { // suelo que pasa: rayitas y pasto dibujado
+    x.save(); x.strokeStyle = col; x.lineCap = 'round'; x.globalAlpha = a; x.lineWidth = u * 0.0042; x.beginPath(); x.moveTo(0, gy); x.lineTo(W, gy); x.stroke(); const st = u * 0.23;
+    for (let i = -1; i < W / st + 2; i++) { const n = Math.floor(d / st) + i, h = Math.abs(Math.sin(n * 12.9)) , X = i * st - (d % st) + h * st * 0.5, k = u * (0.012 + h * 0.016); x.beginPath(); if (n % 3) { x.moveTo(X, gy); x.lineTo(X - k * 0.5, gy - k); x.moveTo(X + k * 0.3, gy); x.lineTo(X + k * 0.4, gy - k * 1.3); x.moveTo(X + k * 0.6, gy); x.lineTo(X + k * 1.2, gy - k * 0.8); } else { x.moveTo(X, gy + k * 1.4); x.lineTo(X + k * 3, gy + k * 1.4); } x.stroke(); }
     x.restore();
   }
+  // fondo: dos filas de cerros y la luna, en la misma técnica que el personaje
+  function hills(mode, d, gy, a, seed = 0) { if (a <= 0) return; const line = (n, X) => { const v = (X + d * [0.16, 0.38][n]) / u; return gy - u * ([0.2, 0.09][n] + [0.075, 0.05][n] * (Math.sin(v * [3.1, 4.3][n] + n * 2) + 0.45 * Math.sin(v * [7.3, 9.1][n] + 1))); }, mx = W / 2 - Math.min(W * 0.36, u * 0.5) - d * 0.012, my = gy - u * 0.5, mr = u * 0.055;
+    if (mode === 'boceto') { const ring = Array.from({ length: 40 }, (_, i) => [mx + Math.cos(i / 38 * TAU - 1) * mr, my + Math.sin(i / 38 * TAU - 1) * mr]); pencil(x, ring, { w: u * 0.0036, seed: 3 + seed, r: a, a: 0.5, loose: u * 0.0008, st: u * 0.012 }); for (const n of [0, 1]) { const p = []; for (let X = -20; X <= W + 20; X += u * 0.03) p.push([X, line(n, X)]); pencil(x, p, { w: u * 0.0036, seed: 40 + n * 9 + seed * 0.3, r: a, a: [0.3, 0.42][n], loose: u * 0.0009, st: u * 0.014 }); } return; }
+    const vec = mode === 'vector', cloud = (X, Y, z) => { x.beginPath(); x.moveTo(X - z * 1.5, Y); x.arc(X - z * 0.85, Y - z * 0.3, z * 0.42, Math.PI * 0.75, Math.PI * 1.6); x.arc(X - z * 0.1, Y - z * 0.62, z * 0.62, Math.PI * 1.1, Math.PI * 1.85); x.arc(X + z * 0.75, Y - z * 0.32, z * 0.45, Math.PI * 1.4, Math.PI * 0.25); x.lineTo(X + z * 1.4, Y); x.closePath(); }; x.save();
+    if (!vec) { const g = x.createLinearGradient(0, gy - u * 0.75, 0, gy); g.addColorStop(0, '#FFF3DA'); g.addColorStop(1, '#FFDDC2'); x.fillStyle = g; x.fillRect(-20, -20, W + 40, gy + 20); x.fillStyle = '#FFE7A8'; x.beginPath(); x.arc(mx, my, mr * 1.5, 0, TAU); x.fill(); }
+    x.beginPath(); x.arc(mx, my, mr, 0, TAU); if (vec) { x.strokeStyle = '#b9aee0'; x.lineWidth = u * 0.0035; x.stroke(); } else { x.fillStyle = '#FFC857'; x.fill(); }
+    for (let i = 0; i < 4; i++) { const sp = W + u * 0.5, X = ((i * 0.31 + 0.42) * sp - d * (0.05 + i % 2 * 0.03) + sp * 9) % sp - u * 0.25; cloud(X, gy - u * [0.5, 0.36, 0.56, 0.42][i], u * [0.06, 0.04, 0.045, 0.055][i]); if (vec) { x.strokeStyle = '#cfc6ec'; x.lineWidth = u * 0.003; x.stroke(); } else { x.fillStyle = '#FFFFFF'; x.fill(); } }
+    for (const n of [0, 1]) { const ln = () => { x.beginPath(); for (let X = -20; X <= W + 20; X += u * 0.02) x.lineTo(X, line(n, X)); }; ln(); x.lineTo(W + 20, gy); x.lineTo(-20, gy); x.fillStyle = vec ? '#F1EEFB' : ['#CFE6BE', '#A6D3A2'][n]; x.fill(); if (vec) { ln(); x.strokeStyle = ['#cfc6ec', '#b9aee0'][n]; x.lineWidth = u * 0.0035; x.stroke(); } }
+    if (!vec) { x.fillStyle = '#7FBF8E'; x.fillRect(-20, gy - 1, W + 40, H * 2); const st = u * 0.31; for (let i = -1; i < W / st + 2; i++) { const n = Math.floor(d / st) + i, h = Math.abs(Math.sin(n * 7.7)), X = i * st - (d % st) + h * st * 0.6, k = u * (0.007 + h * 0.003), Y = gy - u * (0.022 + h * 0.012); x.strokeStyle = '#5DA473'; x.lineWidth = u * 0.0035; x.beginPath(); x.moveTo(X, gy); x.lineTo(X, Y); x.stroke(); x.fillStyle = ['#fff', '#FFD76E', '#FF9C8A'][((n % 3) + 3) % 3]; for (let e = 0; e < 5; e++) { x.beginPath(); x.arc(X + Math.cos(e * TAU / 5) * k, Y + Math.sin(e * TAU / 5) * k, k * 0.75, 0, TAU); x.fill(); } x.fillStyle = '#F2A33C'; x.beginPath(); x.arc(X, Y, k * 0.6, 0, TAU); x.fill(); } }
+    x.restore(); }
+  function groundPen(d, gy, seed, a) { const o = { w: u * 0.0042, seed, a: a * 0.8, loose: u * 0.0007, st: u * 0.012 }; pencil(x, [[-20, gy], [W * 0.5, gy + u * 0.002], [W + 20, gy]], { ...o, seed: 5 + seed * 0.2, passes: 3 }); const st = u * 0.2;
+    for (let i = -1; i < W / st + 2; i++) { const n = Math.floor(d / st) + i, h = Math.abs(Math.sin(n * 12.9)), X = i * st - (d % st) + h * st * 0.5, k = u * (0.02 + h * 0.022); if (n % 3) for (const [p, q, z] of [[-0.6, 0.8, 0], [0.1, 1.3, 1], [0.8, 0.9, 2]]) pencil(x, [[X + z * k * 0.25, gy], [X + p * k * 0.6, gy - q * k * 0.5], [X + p * k, gy - q * k]], { ...o, seed: seed + n * 3 + z, st: u * 0.006, passes: 1 }); else for (const z of [0, 1]) pencil(x, [[X, gy + u * (0.018 + z * 0.01)], [X + k * (3 - z), gy + u * (0.02 + z * 0.01)]], { ...o, a: a * 0.5, seed: seed + n + z, passes: 1 }); } }
+  function wind(t, d, gy, a) { x.save(); x.lineCap = 'round'; for (let i = 0; i < 9; i++) { const h = Math.abs(Math.sin(i * 7.7 + 1)), L = u * (0.08 + h * 0.16), sp = 1.5 + h, X = W + L - ((d * sp + i * u * 0.37) % (W + L * 2)), Y = gy - u * (0.06 + 0.6 * Math.abs(Math.sin(i * 3.3))); x.globalAlpha = a * (0.25 + h * 0.35); x.strokeStyle = '#fff'; x.lineWidth = u * 0.004; x.beginPath(); x.moveTo(X, Y); x.lineTo(X + L, Y); x.stroke(); } x.restore(); }
+  function puffs(px, gy, k) { if (k <= 0 || k >= 1) return; x.save(); x.fillStyle = '#fff'; for (let i = 0; i < 7; i++) { const h = Math.abs(Math.sin(i * 5.3)); x.globalAlpha = 0.9 * (1 - k); x.beginPath(); x.arc(px + u * (0.02 + i * 0.016) * (0.6 + out(k) * 1.6), gy - u * 0.012 - u * 0.05 * h * out(k), u * (0.012 + h * 0.012) * (0.5 + out(k)), 0, TAU); x.fill(); } x.restore(); }
+  function sparks(px, py, t, s, a) { x.save(); for (let i = 0; i < 12; i++) { const k = (t * 1.6 + i / 12) % 1, h = Math.sin(i * 5.1); x.globalAlpha = a * (1 - k); x.fillStyle = i % 3 ? '#8F63FF' : '#B48CFA'; x.beginPath(); x.arc(px - k * s * (1.5 + h * 0.5), py + h * s * 0.24 - k * s * 0.3 * (1 + h), s * 0.035 * (1 - k * 0.7), 0, TAU); x.fill(); } x.restore(); }
+
+  function scene(t) {
+    const tq = t, cx = W / 2, cy = H * 0.46, R = u * 0.25, gy = cy + R, K = u * 0.00058, seed = Math.floor(t * 9), bodyT = tq;
+    const run = io(seg(tq, GO, GO + 0.32)) * (1 - io(seg(tq, STOP, STOP + 0.26))), rt = Math.max(0, tq - GO), ph = 0.55 + rt * F, brake = Math.min(Math.max(0, tq - STOP), 0.3), dist = u * 1.75 * (rt < 0.4 ? rt * rt / 0.8 : Math.min(tq, STOP) - GO - 0.2 + brake - brake * brake / 0.6);
+    if (t < WHIRL) {
+      const px = cx + mix(0, u * 0.04, io(seg(tq, GO, GO + 0.32))) - Math.sin(seg(tq, GO - 0.2, GO + 0.1) * Math.PI) * u * 0.05, twitch = Math.sin(seg(tq, WAKE - 0.32, WAKE - 0.1) * TAU * 1.5) * (1 - seg(tq, WAKE - 0.32, WAKE - 0.1)), lids = 1 - 0.6 * io(seg(tq, WAKE, WAKE + 0.1)) - 0.4 * io(seg(tq, WAKE + 0.2, WAKE + 0.28)), again = Math.sin(seg(tq, WAKE + 0.11, WAKE + 0.2) * Math.PI) * 0.5, blink = cl(lids + again + Math.sin(seg(tq, SHAKE - 0.02, SHAKE + 0.3) * Math.PI) * 1.4), up = seg(tq, RISE, RISE + 0.62), rise = up * up * (3 - 2 * up), curl = 1 - rise, headUp = seg(tq, RISE - 0.14, RISE + 0.46), curlH = 1 - headUp * headUp * (3 - 2 * headUp), shake = Math.sin(seg(tq, SHAKE, SHAKE + 0.3) * TAU * 3) * Math.sin(seg(tq, SHAKE, SHAKE + 0.3) * Math.PI), hop = seg(tq, HOP, HOP + 0.24), crouch = Math.sin(seg(tq, GO - 0.13, GO + 0.08) * Math.PI) + 0.7 * Math.sin(seg(tq, HOP - 0.09, HOP + 0.02) * Math.PI) + 0.5 * Math.sin(seg(tq, HOP + 0.22, HOP + 0.34) * Math.PI), surprise = seg(tq, WAKE + 0.28, WAKE + 0.36) * (1 - seg(tq, GO, GO + 0.2));
+      // descubre su cola: frena, voltea, se sorprende, mueve el rabo de la emoción y se lanza
+      const skid = Math.sin(seg(tq, STOP, STOP + 0.36) * Math.PI), nod = Math.sin(seg(tq, NOTICE - 0.04, NOTICE + 0.2) * Math.PI) + Math.sin(seg(tq, WIG - 0.2, WIG + 0.02) * Math.PI), tk = io(seg(tq, NOTICE - 0.04, NOTICE + 0.2)) - io(seg(tq, WIG - 0.2, WIG + 0.02)), turn = 1 - 2 * tk, wow = back(seg(tq, NOTICE + 0.16, NOTICE + 0.28), 2) * (1 - seg(tq, WIG - 0.1, WIG)), wig = seg(tq, WIG, WIG + 0.08) * (1 - seg(tq, WHIRL - 0.06, WHIRL)), wag = Math.sin((tq - WIG) * 34) * wig;
+      const pose = { t: bodyT, seed, run, ph, blink, open: Math.max(surprise, wow), turn, hy: nod * 26, dy: wig * 14, curl, curlH, fire: 0.42 + 0.58 * back(seg(tq, RISE + 0.12, RISE + 0.52), 2.4), mouth: 0.22 + 0.78 * io(seg(tq, SHAKE + 0.2, HOP)), ears: -0.55 * curl * (1 - surprise * 0.75) + twitch * 0.16 + shake * 0.3 + Math.sin(hop * Math.PI) * -0.18 + skid * 0.35 + wow * 0.16 - wig * 0.3, look: tq < RISE ? -13 * io(seg(tq, WAKE + 0.34, WAKE + 0.42)) + 24 * io(seg(tq, WAKE + 0.54, WAKE + 0.62)) - 11 * io(seg(tq, RISE - 0.08, RISE)) : 0, pitch: Math.sin(rise * Math.PI) * 0.17 - Math.sin(hop * Math.PI) * 0.12 - skid * 0.2 + wig * 0.16 + wag * 0.05, tilt: 0.1 * curl - crouch * 0.05 + shake * 0.13 - Math.sin(seg(tq, WAKE + 0.28, RISE + 0.1) * Math.PI) * 0.08 + skid * 0.1 - wow * 0.1 + wag * 0.03, sx: 1 + crouch * 0.07, sy: 1 - crouch * 0.1, seedT: tq };
+      // cámara: primer plano de la cara → se aleja y se ve el cuerpo → sigue la carrera → primer plano corriendo → se abre para el salto
+      const zA = 1 - io(seg(t, RISE - 0.16, RISE + 0.5)), zB = io(seg(t, COL - 0.16, COL + 0.2)) * (1 - io(seg(t, WIG + 0.02, WHIRL + 0.02))), soft2 = io(seg(t, STOP, NOTICE + 0.1)), zoom = Math.exp(Math.log(2.75 + 0.3 * seg(t, 0, RISE)) * zA + Math.log(mix(1.95, 1.6, soft2)) * zB), at = (a, b) => [px + (a - 690) * K, gy + (b - 1150) * K], fA = at(905, 885), fB = at(mix(790, 660, soft2), mix(700, 690, soft2)), wA = zA, wB = zB, bump = Math.sin(t * 15) * u * 0.0025 * run;
+      const fx = W / 2 + (fA[0] - W / 2) * wA + (fB[0] - W / 2) * wB, fy = H / 2 + (fA[1] - H / 2) * wA + (fB[1] - H / 2) * wB + bump, cam = () => { x.translate(W / 2, H / 2); x.scale(zoom, zoom); x.translate(-fx, -fy); }, thin = Math.pow(zoom, -0.45);
+      const w2 = W * 1.3, edge = (e, first) => { const wv = (Y) => (e <= 0 || e >= W * 1.29 ? 0 : (Math.sin(Y / u * 7 + t * 9) * 0.03 + Math.sin(Y / u * 15 - t * 13) * 0.013 - Math.pow(Y / H - 0.5, 2) * 0.35) * u); for (let i = 0; i <= 40; i++) { const Y = H * (first ? i : 40 - i) / 40; x.lineTo(e + wv(Y), Y); } };
+      const layer = (mode, bg, a, b, ink) => { // una franja de la pantalla en cada etapa: el cambio barre de izquierda a derecha
+        if (b <= a || a >= w2) return; x.save(); x.beginPath(); edge(a, 1); edge(b, 0); x.closePath(); x.clip(); x.fillStyle = bg; x.fillRect(0, 0, W, H);
+        if (mode === 'boceto') { // se dibuja aparte, a 12 cuadros por segundo como a mano, y el papel le come el grano
+          const tk = t < WAKE ? Math.floor(t * 24) / 24 : Math.floor(t * FPS + 0.001) / FPS;
+          if (tk !== drawn) { drawn = tk; x = pen; x.clearRect(0, 0, W, H); x.save(); cam(); const y = gy - Math.sin(hop * Math.PI) * u * 0.06; hills(mode, dist, gy, seg(t, 0.5, 1.3), seed); groundPen(dist, gy, seed, out(seg(t, 0.75, 1.2)));
+            fenso(px, y, K, 0, { ...pose, mode, lw: 7 * thin, seed: Math.floor(tk * 8), guide: 1 - 0.75 * seg(t, RISE - 0.1, RISE + 0.1), guideR: seg(t, 0.02, 0.42), shadow: seg(t, 0.95, 1.2), reveal: t < 1.6 ? (k) => (t - 0.28 - (k - 1) * 0.085) / 0.32 : null });
+            for (const e of [0, 0.5]) { const q = (t * 0.9 + e) % 1, al = seg(t, 1.05, 1.25) * (1 - seg(t, WAKE - 0.1, WAKE)) * Math.sin(q * Math.PI); if (al > 0.05) { const zx = px + u * (0.285 + q * 0.05 + Math.sin(q * 6) * 0.008), zy = gy - u * (0.24 + q * 0.17), z = u * (0.012 + q * 0.012); pencil(x, [[zx - z, zy - z], [zx + z, zy - z], [zx - z, zy + z], [zx + z, zy + z]], { w: u * 0.0045, seed: e * 9 + 2, a: al, loose: u * 0.0005, st: u * 0.005 }); } }
+            x.restore();
+            x.globalCompositeOperation = 'destination-out'; x.fillStyle = x.createPattern(tooth, 'repeat'); x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'destination-over'; x.fillStyle = x.createPattern(grain, 'repeat'); x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over'; x = main; }
+          x.drawImage(off, 0, 0, W, H); x.restore(); return; }
+        x.save(); cam();
+        hills(mode, dist, gy, 1); ground(tq, dist, gy, ink, 0.6); if (mode === 'color') wind(t, dist, gy, run);
+        const y = gy - Math.sin(hop * Math.PI) * u * 0.06;
+        if (mode === 'vector') for (let g = 0; g < 7; g++) { const q = Math.abs(Math.sin(g * 4.7 + 2)), k = (t * 2.4 + q) % 1; x.globalAlpha = 0.4 * (1 - k) * run; x.strokeStyle = V; x.lineCap = 'round'; x.lineWidth = u * 0.0045; const X = px - u * (0.2 + k * 0.3), Y = gy - u * (0.04 + g * 0.06); x.beginPath(); x.moveTo(X, Y); x.lineTo(X - u * (0.05 + q * 0.09), Y); x.stroke(); } x.globalAlpha = 1;
+        if (mode === 'color') sparks(px - 470 * K, y - 460 * K, t, u * 0.2, run);
+        fenso(px, y, K, 0, { ...pose, mode, bg, lw: 7 * thin, shadow: mode === 'color' ? 0.16 : 0.07 });
+        if (skid > 0 && mode === 'color') puffs(px + u * 0.1, gy, seg(t, STOP, STOP + 0.45));
+        if (wow > 0.02) { const [ex, ey] = at(1345, 420), z = u * 0.03 * wow; x.save(); x.translate(ex, ey); x.rotate(0.2); x.fillStyle = V; x.beginPath(); x.moveTo(-z * 0.42, -z * 2); x.quadraticCurveTo(0, -z * 2.5, z * 0.42, -z * 2); x.lineTo(z * 0.2, 0); x.quadraticCurveTo(0, z * 0.2, -z * 0.2, 0); x.closePath(); x.fill(); x.beginPath(); x.arc(0, z * 0.75, z * 0.32, 0, TAU); x.fill(); x.restore(); }
+        x.restore(); x.restore();
+      };
+      const e1 = mix(-0.02, 1.16, io(seg(t, VEC - 0.18, VEC + 0.18))) * W, e2 = mix(-0.02, 1.16, io(seg(t, COL - 0.18, COL + 0.18))) * W;
+      layer('color', '#FFE9D0', 0, t >= COL + 0.18 ? w2 : Math.max(0, e2), '#4E9466'); layer('vector', '#F1EEFB', Math.max(0, e2), t >= VEC + 0.18 ? w2 : Math.max(0, e1), '#8f86ad'); layer('boceto', PAPER, Math.max(0, e1, e2), w2, '#a5a5a5');
+      for (const [e, a, b] of [[e1, VEC - 0.18, VEC + 0.18], [e2, COL - 0.18, COL + 0.18]]) if (t > a && t < b) for (const [c, l] of [['#7541FB', 0.05], ['#B48CFA', 0.024], ['#F4ECFF', 0.008]]) { x.fillStyle = c; x.beginPath(); edge(e, 1); x.save(); x.translate(-u * l, 0); edge(e, 0); x.restore(); x.closePath(); x.fill(); }
+      const m = t < VEC ? 0 : t < COL ? 1 : 2, fs = Math.max(13, u * 0.03), names = ['Boceto', 'Vector', 'Color'], gap = fs * 1.5; x.font = `500 ${fs}px ${font}`; x.textBaseline = 'alphabetic'; const w = names.map((n) => x.measureText(n).width); let lx = cx - (w[0] + w[1] + w[2] + gap * 2) / 2; const al = seg(t, RISE + 0.35, RISE + 0.65) * (1 - zB) * (1 - seg(t, STOP, STOP + 0.2));
+      names.forEach((n, k) => { x.globalAlpha = al * (k === m ? 1 : 0.35); x.fillStyle = '#2a2438'; x.fillText(n, lx, gy + u * 0.115); lx += w[k] + gap; }); x.globalAlpha = 1; return;
+    }
+    // persigue su cola: gira cada vez más rápido, el fuego arma un remolino y de ahí sale el logo
+    const k = seg(t, WHIRL, LOGO), px = cx + u * 0.04 * (1 - io(k)), after = seg(t, LOGO, LOGO + 0.36), wipe = io(seg(t, LOGO - 0.02, LOGO + 0.5));
+    if (wipe < 1) { hills('color', dist, gy, 1); ground(tq, dist, gy, '#4E9466', 0.6); }
+    if (wipe > 0) { x.fillStyle = PAPER; x.beginPath(); x.arc(cx, cy + u * 0.02, Math.hypot(W, H) * 0.62 * wipe, 0, TAU); x.fill(); x.fillStyle = x.createPattern(grain, 'repeat'); x.fill(); }
+    const spin = TAU * (0.75 * k + 2.4 * k * k), N = 7;
+    // cinta de fuego: un arco de óvalo que se afina en las puntas
+    const ribbon = (X, Y, rx, ry, g0, g1, w, col, front) => { const n = 30, A = [], D = []; for (let e = 0; e <= n; e++) { const v = e / n, g = g0 + (g1 - g0) * v, th = w * Math.pow(Math.sin(Math.PI * Math.pow(v, 1.7)), 0.8) * (0.6 + 0.4 * Math.sin(g)); if (front !== undefined && (Math.sin(g) > 0) !== front) { if (A.length > 1) break; continue; } A.push([X + Math.cos(g) * rx, Y + Math.sin(g) * ry - th]); D.push([X + Math.cos(g) * rx, Y + Math.sin(g) * ry + th]); } if (A.length < 2) return; x.fillStyle = col; x.beginPath(); [...A, ...D.reverse()].forEach((p, i) => (i ? x.lineTo(...p) : x.moveTo(...p))); x.closePath(); x.fill(); };
+    const ring = (front) => { const a = 1 - seg(k, 0.6, 0.72); if (a <= 0) return; x.save(); x.globalAlpha = a; const hd = spin * 1.15 + Math.PI, L = Math.min(5, spin * 1.15 + 0.4); for (const [c, w] of [['#7541FB', 0.03], ['#B48CFA', 0.015], ['#EADDFB', 0.006]]) ribbon(px, gy - u * 0.12, u * 0.2, u * 0.05, hd - L, hd, u * w, c, front); x.restore(); };
+    // torbellino: sube desde el suelo, lo envuelve, y al final se encoge y se vuelve el cuadro del logo
+    const twister = () => { const g = back(seg(k, 0.52, 0.92), 1.1); if (g <= 0.04 || after >= 1) return; const z = u * 0.68 / 416 * g, T = t * 13, map = (a, b) => { const h = (542 - b) / 416, l = (a - 352) * z * (0.94 + 0.07 * Math.sin(T * 1.1 - h * 6)); return [px + l + Math.sin(T * 0.8 - h * 4.4) * u * 0.05 * Math.pow(Math.max(0, h), 1.3), gy + u * 0.02 - h * 416 * z]; };
+      x.save(); const e = io(after), s0 = 1 - e * 0.55, oy0 = cy + u * 0.07; x.translate(cx, oy0); x.scale(s0, s0 * (1 - e * 0.3)); x.translate(-cx, -oy0 + e * u * 0.05);
+      const shape = (p, c, ln) => { x.fillStyle = c; x.beginPath(); flat(p, map).forEach((q, i) => (i ? x.lineTo(...q) : x.moveTo(...q))); x.closePath(); if (ln) { x.strokeStyle = '#36008A'; x.lineJoin = 'round'; x.lineWidth = 30 * K * (1 - e) * Math.min(1, g * 2.5); x.stroke(); } x.fill(); };
+      shape(PARTS.flame, V, 1); x.save(); x.clip(); shape(PARTS.flameM, '#9A6CFB'); shape(PARTS.flameW, '#B48CFA');
+      for (let i = 0; i < 6; i++) { const h = (i / 6 + t * 0.6) % 1, w = u * 0.27 * g * (1.05 - h * 0.75), y = gy - h * u * 0.6 * g, a0 = ((i * 2.4 + t * 15) % TAU) - 1.2; ribbon(px, y - w * 0.12, w, w * 0.3, a0, a0 + 2.7, u * [0.014, 0.02, 0.007][i % 3] * (1 - h * 0.5), ['#B48CFA', '#7F4DFB', '#EADDFB'][i % 3], true); } x.restore(); x.restore(); };
+    const burst = () => { const b = seg(t, LOGO, LOGO + 0.55); if (b <= 0 || b >= 1) return; x.save(); for (let i = 0; i < 22; i++) { const h = Math.abs(Math.sin(i * 7.1)), a = i / 22 * TAU + h, d = u * (0.16 + out(b) * (0.18 + h * 0.2)); x.globalAlpha = 1 - b * b; x.fillStyle = ['#7541FB', '#B48CFA', '#FFC857'][i % 3]; x.beginPath(); x.arc(cx + Math.cos(a) * d, cy + u * 0.07 + Math.sin(a) * d + b * b * u * 0.05, u * (0.006 + h * 0.01) * (1 - b * 0.6), 0, TAU); x.fill(); } x.restore(); };
+    const mv = io(seg(t, NAME, NAME + 0.5)), ls = u * 0.27, fs = u * 0.235; x.font = `700 ${fs}px ${font}`; const tw = x.measureText('Protop').width, gap = u * 0.055, all = ls + gap + tw, S = mix(u * 0.34, ls, mv), ox = mix(cx, cx - all / 2 + ls / 2, mv), oy = cy + u * 0.07, top = oy - S / 2;
+    if (t < LOGO + 0.02) { ring(false); const lift = Math.abs(Math.sin(spin * 1.1)) * u * 0.02, go = io(seg(k, 0, 0.1)); fenso(px, gy - lift, K * mix(1, 0.86, k), 0, { mode: 'color', bg: PAPER, t: tq, run: go, ph: 0.55 + spin / TAU * 2.3, yaw: spin, bend: 0.85 * io(seg(k, 0, 0.18)), sx: 1 + 0.03 * Math.sin(spin * 2), sy: 1 - 0.03 * Math.sin(spin * 2), mouth: 1, open: 0.5, shadow: 0.16 }); }
+    if (k > 0.3 && k < 1) puffs(px + u * 0.12, gy, (t * 2.4) % 1);
+    // Fenso sale disparado por detrás del logo y cae sentado encima, mareado
+    const f = seg(tq, LOGO + 0.04, LAND), ks = u * 0.00027, land = seg(tq, LAND, LAND + 0.28), sq = Math.sin(land * Math.PI) * (1 - land * 0.4), DZ = LAND + 0.82, dz = 1 - seg(tq, DZ - 0.05, DZ), sway = Math.sin((tq - LAND) * 8.5) * dz * seg(tq, LAND, LAND + 0.15), jolt = Math.sin(seg(tq, DZ, DZ + 0.28) * TAU * 3) * Math.sin(seg(tq, DZ, DZ + 0.28) * Math.PI), wk = io(seg(tq, DZ + 0.42, DZ + 0.48)) * (1 - io(seg(tq, DZ + 0.7, DZ + 0.77))), idle = tq > END ? Math.sin(cl(((tq - END) % 2.6) / 0.14) * Math.PI) : 0;
+    const guy = () => { if (t < LOGO + 0.15) return; const y = f < 1 ? mix(oy + S * 0.3, top, f) - Math.sin(f * Math.PI) * u * 0.09 : top, r = f < 1 ? 1 : 1 - seg(tq, LAND, LAND + 0.12); fenso(ox, y + u * 0.004, ks * mix(0.75, 1, out(f)), f < 1 ? Math.sin(f * Math.PI) * -0.15 : sway * 0.05, { mode: 'color', bg: PAPER, t: tq, run: r * 0.8, ph: 0.3 + f * 0.35, sx: 1 + sq * 0.16 - (f < 1 ? 0.08 * Math.sin(f * Math.PI) : 0), sy: 1 - sq * 0.22 + (f < 1 ? 0.12 * Math.sin(f * Math.PI) : 0), dizzy: dz > 0.5, blink: Math.max(Math.sin(seg(tq, DZ - 0.04, DZ + 0.28) * Math.PI) * 1.4, idle), wink: wk, open: f < 1 ? 1 : wk * 0.3, tilt: sway * 0.16 + jolt * 0.14 - wk * 0.1, mouth: f < 1 ? 1 : dz > 0.5 ? 0.45 : 1, ears: sq * -0.25 + jolt * 0.3 - sway * 0.12 - dz * 0.2 * (f < 1 ? 0 : 1) }); };
+    if (after > 0) {
+      twister(); burst(); if (f < 0.5) guy(); const g = back(after, 2.2), D = S * Math.max(0, g), pull = 1 + sq * 0.05, dn = sq * u * 0.012, rad = mix(D / 2, D * 0.115, io(after));
+      if (mv > 0) { x.save(); x.beginPath(); x.rect(ox + S * 0.48, 0, W, H); x.clip(); x.fillStyle = '#1d1730'; x.textBaseline = 'alphabetic'; let lx = ox + S / 2 + gap; [...'Protop'].forEach((l, i) => { const a = out((t - NAME - 0.1 - i * 0.04) / 0.45); x.globalAlpha = a; x.fillText(l, lx - (1 - a) * fs * 0.9, oy + fs * 0.25); lx += x.measureText(l).width; }); x.restore(); }
+      x.save(); x.translate(ox, oy + S / 2); x.scale(pull, 1 - sq * 0.05); x.translate(-ox, -oy - S / 2); x.fillStyle = V; x.beginPath(); x.roundRect(ox - D / 2, oy - D / 2, D, D, rad); x.fill(); x.translate(ox, oy); const pp = back(seg(t, LOGO + 0.12, LOGO + 0.42), 2); if (pp > 0) { x.rotate((1 - cl(pp)) * -1.6); x.scale(S / 2769.3 * pp, S / 2769.3 * pp); x.translate(-1384.65, -1384.65); x.fillStyle = '#FEFEFE'; x.fill(pSq); x.fill(pStar); } x.restore();
+      if (f >= 0.5) guy();
+    }
+    if (t < LOGO) { ring(true); twister(); }
+    const a = out((t - NAME - 0.5) / 0.4); if (a > 0) { x.fillStyle = '#1d1730'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.globalAlpha = a * 0.65; x.font = `400 ${Math.max(15, u * 0.032)}px ${font}`; x.fillText('Dibuja. Dale tiempo. Míralo moverse.', cx, oy + ls * 0.5 + u * 0.1 + (1 - a) * 12); x.textAlign = 'left'; x.globalAlpha = a * 0.5; x.font = `400 13px ${font}`; x.fillText(version || '', 24, H - 22); x.globalAlpha = 1; }
+  }
   function frame(now) {
-    const t = Math.min((now - t0) / 1000, 9), cy = H * 0.47; x.clearRect(0, 0, W, H); x.fillStyle = BACK; x.fillRect(0, 0, W, H);
-    const big = u * 0.3, j = inOut((t - JOIN) / 0.38);
-    if (t < TILE_AT) {
-      const s = Math.min(W * 0.86 / (N + (N - 1) * 0.14), H * 0.3), gap = s * 0.14, x0 = W / 2 - (N * s + (N - 1) * gap) / 2;
-      const names = ['Boceto', 'Vector', 'Color'], fs = Math.max(13, u * 0.03); x.textBaseline = 'alphabetic'; x.textAlign = 'center'; x.font = `500 ${fs}px ${font}`; x.fillStyle = '#fff';
-      names.forEach((n, m) => { const a = out3((t - F0 - m * 2 * STEP) / 0.25) * (1 - cl((t - JOIN) / 0.12)); if (a > 0) { x.globalAlpha = a * 0.8; x.fillText(n, x0 + (m * 2 + 1) * (s + gap) - gap / 2, cy + s / 2 + fs * 2.3); } }); x.globalAlpha = 1; x.textAlign = 'left';
-      for (let i = 0; i < N; i++) { // las hojas aparecen una por una y luego se juntan
-        const q = (t - F0 - i * STEP) / 0.24; if (q <= 0) continue; const p = back(q), k = mix(0.7, 1, p), S = mix(s * k, big, j), cx = mix(x0 + i * (s + gap) + s / 2, W / 2, j);
-        x.save(); x.translate(cx, cy + (1 - p) * s * 0.18); x.rotate((1 - p) * 0.12 + Math.sin(j * Math.PI) * (i - 2.5) * 0.05); sheet(i, -S / 2, -S / 2, S, cl(q * 3)); x.restore();
-      }
-    } else {
-      const mv = inOut((t - NAME) / 0.5), ls = u * 0.27, fs = u * 0.235; x.font = `700 ${fs}px ${font}`; const tw = x.measureText('Protop').width, gap = u * 0.055, all = ls + gap + tw;
-      const T = mix(big * U / Q.s, ls, mv), k = T / U, ox = mix(W / 2 - (Q.x + Q.s / 2) * k, W / 2 - all / 2, mv), oy = mix(cy - (Q.y + Q.s / 2) * k, cy - ls / 2, mv);
-      if (mv > 0) { // el nombre sale de detrás del logo
-        x.save(); x.beginPath(); x.rect(ox + T * 0.98, 0, W, H); x.clip(); x.fillStyle = '#fff'; x.textBaseline = 'alphabetic'; let lx = ox + T + gap; [...'Protop'].forEach((l, i) => { const a = out3((t - NAME - 0.1 - i * 0.04) / 0.45); x.globalAlpha = a; x.fillText(l, lx - (1 - a) * fs * 0.9, cy + fs * 0.25); lx += x.measureText(l).width; }); x.restore();
-      }
-      x.save(); x.translate(ox, oy); x.scale(k, k);
-      const g = back((t - TILE_AT) / 0.34, 1.2), e = cl((t - OUT) / 0.42), m = back(e, 1.3), z = mix(Q.s / U * 0.98, 1, g); // el violeta crece por detrás de la hoja
-      const mx = mix(Q.x + Q.s / 2, U / 2, cl(g)), my = mix(Q.y + Q.s / 2, U / 2, cl(g)); x.save(); x.translate(mx, my); x.scale(z, z); x.translate(-U / 2, -U / 2); x.fillStyle = VIOLET; x.fill(pTile); x.restore();
-      x.fillStyle = PAPER;
-      if (e >= 1) { x.fill(pSq); x.fill(pStar); } else {
-        if (e > 0.38) x.fill(pSq); else { x.beginPath(); x.roundRect(Q.x, Q.y, Q.s, Q.s, Q.r); x.fill(); star(A.x, A.y, 0, 1, () => { x.fillStyle = VIOLET; x.fill(pStar); }); } // el hueco: la estrella un cuadro antes
-        if (e > 0) { const at = (v) => [mix(A.x, B.x, v), mix(A.y, B.y, v) - Math.sin(cl(v) * Math.PI) * 170, mix(-180, TILT, v), 1 + Math.sin(cl(v) * Math.PI) * 0.14];
-          star(...at(m), () => { x.globalAlpha = cl(e * 6); x.strokeStyle = VIOLET; x.lineWidth = 118; x.lineJoin = 'miter'; x.stroke(pStar); x.fillStyle = PAPER; x.fill(pStar); });
-          for (const d of [0.12, 0.24]) star(...at(back(cl(e - d), 1.3)), () => { x.globalAlpha = (1 - e) * 0.5; x.strokeStyle = SOFT; x.lineWidth = 14; x.stroke(pStar); }); x.globalAlpha = 1; }
-      }
-      x.restore();
-      const a = out3((t - NAME - 0.45) / 0.4); if (a > 0) { x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.globalAlpha = a * 0.7; x.font = `400 ${Math.max(15, u * 0.032)}px ${font}`; x.fillText('Dibuja. Dale tiempo. Míralo moverse.', W / 2, cy + ls * 0.5 + u * 0.1 + (1 - a) * 12); x.textAlign = 'left'; x.globalAlpha = a * 0.5; x.font = `400 13px ${font}`; x.fillText(version || '', 24, H - 22); x.globalAlpha = 1; }
-    }
-    if (leave) { // se abre desde el centro y deja ver la app
-      const k = inOut((now - leave) / 620); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(W / 2, H / 2, Math.max(0.1, Math.hypot(W, H) * 0.55 * k), 0, 7); x.fill(); x.globalCompositeOperation = 'source-over'; if (now - leave > 640) { host.remove(); removeEventListener('resize', size); return; }
-    }
+    const t = Math.min((now - t0) / 1000, 60); x.clearRect(0, 0, W, H); scene(t);
+    if (!short && !still && !leave) { const a = seg(t, 1.6, 2.2) * (1 - seg(t, LOGO - 0.3, LOGO)); if (a > 0) { x.globalAlpha = a * 0.5; x.fillStyle = '#2a2438'; x.font = `400 14px ${font}`; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillText('Toca para saltar', W / 2, H - 24); x.textAlign = 'left'; x.globalAlpha = 1; } }
+    if (leave) { const k = io((now - leave) / 620); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(W / 2, H / 2, Math.max(0.1, Math.hypot(W, H) * 0.55 * k), 0, 7); x.fill(); x.globalCompositeOperation = 'source-over'; if (now - leave > 640) { host.remove(); removeEventListener('resize', size); return; } }
     raf = requestAnimationFrame(frame);
   }
+  if (clock) return { at: (t) => { x.clearRect(0, 0, W, H); scene(t); }, total: END, canvas: c };
   raf = requestAnimationFrame(frame);
-  return {
-    setStep() {}, total: still ? 0.5 : END,
-    out() { if (leave) return; if (still) { cancelAnimationFrame(raf); host.remove(); return; } leave = performance.now(); host.style.pointerEvents = 'none'; host.style.background = 'none'; },
-    skip() { t0 = Math.min(t0, performance.now() - 2.6 * 1000); },
-  };
+  return { setStep() {}, total: still ? 0.5 : END - from, over: () => still || time() >= END,
+    // la ventana de carga y el programa siguen el mismo reloj, para que la escena no salte al pasar de una a otra
+    sync(o) { if (still || !o) return; short = !!o.short; from = short ? CUT : 0; t0 = performance.now() - from * 1000 - Math.max(0, Date.now() - o.began); if (o.skip) this.skip(); }, isShort: () => short,
+    out() { if (leave) return; if (still) { cancelAnimationFrame(raf); host.remove(); return; } leave = performance.now(); host.style.pointerEvents = 'none'; host.style.background = 'none'; }, skip() { t0 = Math.min(t0, performance.now() - (LAND + 0.3) * 1000); } };
 }
