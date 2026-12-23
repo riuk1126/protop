@@ -6,6 +6,7 @@ import { recognize, shapePoints, center as shapeCenter } from './shapes.js';
 import { customBrushes, deleteBrush, importBrushFile, saveBrushes, onBrushes } from './brushlib.js';
 import { brushEditor } from './brushedit.js';
 import { regions, readColors, matchColors } from './paint.js';
+import { colorPanel } from './color.js';
 import * as PR from './project.js';
 import * as CL from './cels.js';
 import { S, applyLayout } from './settings.js';
@@ -1025,13 +1026,14 @@ async function onBrushFiles(files) {
   for (const f of files) { try { const r = await importBrushFile(f); if (r.image) { if (files.length === 1) return newBrush({ name: r.name.slice(0, 28), image: r.image }); saveBrushes([last = { size: 24, op: 100, space: 12, flow: 100, flat: 100, id: 'c_' + Math.random().toString(36).slice(2, 12), name: r.name.slice(0, 28), tip: r.image.toDataURL('image/png') }]); n++; } else { saveBrushes(r.list); n += r.list.length; last = r.list[0]; } } catch (e) { console.warn(e); toast(e.message || 'No se pudo importar', 5000); if (files.length === 1) return; } }
   if (n) { useBrush(last.id); toast(n === 1 ? 'Pincel importado' : `${n} pinceles importados. Están en «Mis pinceles».`, 3500); }
 }
-const PALETTE = ['#7545F9', '#A98DFF', '#2b2a28', '#000000', '#5f6166', '#9ca0a6', '#ffffff', '#3b7ae6', '#4342FF', '#e0483e', '#FF405F', '#f08a24', '#f2c12e', '#3fae5b', '#16a6a0', '#8a4fd1', '#e86aa8', '#7a4a2a', '#d9b48f', '#1b2a4a'];
+// el color elegido manda: si el lápiz traía un color fijo (azul o rojo), pasa al lápiz normal, y del borrador al pincel
+function chooseColor(c) {
+  if (brush().color) { T.sizes.pencil = sizeOf(); T.brush = 'pencil'; T.tool === 'brush' && setTool('brush'); }
+  if (T.tool === 'eraser') setTool('brush'); setColor(c);
+}
 function colorPop(a) {
-  const p = pop(a, `<h3>Color</h3><div class="sws">${PALETTE.map((c) => `<button data-c="${c}" style="background:${c}" class="${c === T.color ? 'on' : ''}" title="${c}"></button>`).join('')}</div>
-    <h3 style="margin-top:14px">Recientes</h3><div class="sws">${T.recent.map((c) => `<button data-c="${esc(c)}" style="background:${esc(c)}"></button>`).join('')}</div>
-    <div class="lrow" style="margin-top:12px"><span>Otro color</span><input type="color" id="cpI" value="${T.color}" style="width:70px;padding:2px"></div>`);
-  p.addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (b) { setColor(b.dataset.c); if (T.tool === 'eraser') setTool('brush'); p.remove(); } });
-  p.querySelector('#cpI').oninput = (e) => setColor(e.target.value);
+  const p = pop(a, '<div style="height:430px"></div>', 'cp'), now = T.tool === 'brush' && brush().color ? brush().color : T.color;
+  colorPanel(p, { color: now, tab: T.colorTab, recent: T.recent.slice(0, 8), set: chooseColor, onTab: (t) => { T.colorTab = t; saveT(); }, saved: () => toast('Guardado en Mis colores', 1200), pick: () => { p.remove(); setTool('picker'); toast('Toca el dibujo para tomar su color'); } });
 }
 function toolOptions(a, t) {
   if (t === 'brush') return brushPop(a);
