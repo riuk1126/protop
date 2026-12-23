@@ -50,7 +50,7 @@ function small(src, w, h) { // copia liviana
 
 export class Cel {
   #c = null; #k = null; #lo = null; #kv = null; // lienzo, comprimido, copia liviana y la versión (v) a la que corresponden
-  constructor(o) { this.w = o.w; this.h = o.h; Object.assign(this, { id: o.id, hold: o.hold || 1, label: o.label ?? null, dirty: !!o.dirty, v: o.v, uv: o.uv ?? null }); if (o.c) { this.#c = o.c; this.#use(); } }
+  constructor(o) { this.w = o.w; this.h = o.h; Object.assign(this, { id: o.id, hold: o.hold || 1, label: o.label ?? null, dirty: !!o.dirty, v: o.v, uv: o.uv ?? null, same: !!o.same }); if (o.c) { this.#c = o.c; this.#use(); } }
   // quien pide el lienzo de un dibujo vacío quizá va a dibujar en él: desde ahí ya no se da por vacío
   get c() { if (!this.#c) this.#c = this.#k ? unpack(this.#k) : mk(this.w, this.h); if (this.#k?.blank) this.#k = null; this.#use(); return this.#c; }
   setBlank() { this.#k = { w: this.w, h: this.h, blank: true }; this.#kv = this.v; return this; }

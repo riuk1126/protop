@@ -53,6 +53,7 @@ const opOf = () => T.ops[T.brush] ?? brush().op;
 /* ============ abrir ============ */
 export function openEditor(project, h) {
   P = project; hooks = h || {}; unsaved = false;
+  if (AL()?.keep) P.al = P.layers.findIndex((L) => !L.keep && L.kind === AL().kind);
   VK = P.w * P.h > CL.BIG ? 0.5 : 1; baseC = null; layKey = onKey = ''; tints.clear();
   undoS.length = 0; redoS.length = 0; thumbs.clear(); sel = new Set(); selMode = false; tEdit = null; float = null; lasso = null; route = null; routeId = null; rEdit = false; rDrag = null; if (T.tool === 'route') T.tool = 'brush';
   [cPaper, cOnion, cBelow, cStroke, cAbove, cPlay, cOver] = ['cPaper', 'cOnion', 'cBelow', 'cStroke', 'cAbove', 'cPlay', 'cOver'].map($);
@@ -98,13 +99,14 @@ function renderPaper() {
 // opacidad con la que se ve cada capa en pantalla (en modo sin capas el boceto se atenúa al pasar a Línea o Color)
 function screenOp(L, i) {
   if (!L.visible) return 0;
-  if (isEt() && L.kind === 'boceto' && i !== P.al) return T.sketchShow === false ? 0 : (T.sketchOp ?? 35) / 100;
-  return L.opacity;
+  const far = AL().keep && !L.keep && !playing ? 0.35 : 1; // mientras cambias lo fijo, los dibujos se ven suaves
+  if (isEt() && L.kind === 'boceto' && AL().kind !== 'boceto') return T.sketchShow === false ? 0 : (T.sketchOp ?? 35) / 100 * far;
+  return L.opacity * far;
 }
 // ¿el boceto sale al exportar? (automático: sí, mientras no haya nada en Línea ni en Color)
 export function sketchInExport() {
   if (!isEt()) return true;
-  return !['linea', 'color'].some((k) => stageLayer(k)?.cels.some((c) => c._drawn || !isBlankQuick(c)));
+  return !P.layers.some((L) => (L.kind === 'linea' || L.kind === 'color') && L.cels.some((c) => c._drawn || !isBlankQuick(c)));
 }
 // compone un fotograma completo (para exportar, miniaturas y reproducir)
 export function composite(x, f, w, h, paper = true, opt = {}) {
@@ -120,7 +122,7 @@ export function composite(x, f, w, h, paper = true, opt = {}) {
 }
 function compositeIdx(x, i, w, h) { // miniatura de un dibujo con todas sus etapas
   x.clearRect(0, 0, w, h);
-  P.layers.forEach((L, k) => { const c = L.cels[i]; if (!c || !L.visible) return; x.globalAlpha = isEt() && L.kind === 'boceto' ? (k === P.al ? 1 : 0.4) : L.opacity; const im = c.view(w); if (im) x.drawImage(im, 0, 0, w, h); });
+  P.layers.forEach((L) => { const c = PR.celOf(L, i); if (!c || !L.visible) return; x.globalAlpha = isEt() && L.kind === 'boceto' ? (L.kind === AL().kind ? 1 : 0.4) : L.opacity; const im = c.view(w); if (im) x.drawImage(im, 0, 0, w, h); });
   x.globalAlpha = 1;
 }
 function renderLayers() {
@@ -339,26 +341,26 @@ function thumb(cel) {
 }
 function drawThumb(cel, t = thumbs.get(cel)) { if (!t) return; const x = t.getContext('2d'); x.clearRect(0, 0, t.width, t.height); const im = cel.view(t.width); if (im) x.drawImage(im, 0, 0, t.width, t.height); }
 function touched(cel, quiet) {
-  if (isEt()) { const i = AL().cels.indexOf(cel) >= 0 ? AL().cels.indexOf(cel) : P.layers.reduce((r, L) => (r >= 0 ? r : L.cels.indexOf(cel)), -1); requestAnimationFrame(() => document.querySelectorAll(`canvas[data-idx="${i}"]`).forEach((t) => compositeIdx(t.getContext('2d'), i, t.width, t.height))); } cel.dirty = true; cel.v = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); cel._drawn = true; blankCache.delete(cel); drawThumb(cel); document.querySelectorAll(`canvas[data-cel="${cel.id}"]`).forEach((c) => { const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); const im = cel.view(c.width); if (im) x.drawImage(im, 0, 0, c.width, c.height); }); if (!quiet) dirty(); }
+  if (isEt()) { const i = AL().cels.indexOf(cel) >= 0 ? AL().cels.indexOf(cel) : P.layers.reduce((r, L) => (r >= 0 ? r : L.cels.indexOf(cel)), -1); const fix = AL().keep; requestAnimationFrame(() => document.querySelectorAll(fix ? 'canvas[data-idx]' : `canvas[data-idx="${i}"]`).forEach((t) => { const k = +t.dataset.idx; if (k >= i) compositeIdx(t.getContext('2d'), k, t.width, t.height); })); } cel.dirty = true; cel.v = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); cel._drawn = true; blankCache.delete(cel); drawThumb(cel); document.querySelectorAll(`canvas[data-cel="${cel.id}"]`).forEach((c) => { const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); const im = cel.view(c.width); if (im) x.drawImage(im, 0, 0, c.width, c.height); }); if (!quiet) dirty(); }
 
 /* ============ asegurar un dibujo donde se va a pintar ============ */
 function ensureCel() {
   const L = AL(); if (L.locked) { toast('Está bloqueado'); return null; }
-  const c = cur(); if (c) return c.cel;
+  const c = cur(); if (c) return ownCel(L, c.i);
   pushStruct();
   for (const K of linked()) {
     if (PR.celAt(K, P.frame)) continue;
     const ll = PR.layerLen(K);
     if (K.cels.length && P.frame > ll) K.cels[K.cels.length - 1].hold += P.frame - ll;
-    else if (!K.cels.length && P.frame > 0) { const pad = PR.newCel(P); pad.hold = P.frame; K.cels.push(pad); }
-    K.cels.push(PR.newCel(P));
+    else if (!K.cels.length && P.frame > 0) { const pad = PR.blankFor(P, K); pad.hold = P.frame; K.cels.push(pad); }
+    K.cels.push(PR.blankFor(P, K));
   }
   refresh(); return curCel();
 }
 // dibujo de otra etapa en el mismo momento (lo crea si falta)
 function stageCel(kind) {
   const L = stageLayer(kind); if (!L) return null;
-  let c = PR.celAt(L, P.frame); if (c) return c.cel;
+  let c = PR.celAt(L, P.frame); if (c) return ownCel(L, c.i);
   ensureCel(); c = PR.celAt(L, P.frame); return c ? c.cel : null;
 }
 
@@ -666,7 +668,7 @@ const gapMore = () => { const u = Math.max(1, Math.min(P.w, P.h) / 720), b = gap
 // Las líneas del dibujo se leen una sola vez y se recuerdan hasta que cambien: así el bote responde al instante
 let LB = { k: '' };
 function lines(i) {
-  const v = (k) => { const c = stageLayer(k).cels[i]; return c ? c.id + c.v : '-'; }, k = [P.id, i, v('linea'), v('boceto'), T.fillSketch, T.fillTol, T.fillGap].join('|');
+  const v = (k) => { const q = stageLayer(k), c = PR.celOf(q, i), f = !q.keep && keptLayer(k), e = f && PR.celOf(f, i); return (c ? c.id + c.v : '-') + (e ? e.id + e.v : ''); }, k = [P.id, i, v('linea'), v('boceto'), T.fillSketch, T.fillTol, T.fillGap].join('|');
   if (LB.k !== k) { const bar = lineBar(i); const m = new Map(), ms = new Map(), w = P.w, h = P.h; let S = null; LB = { k, bar, at: (g) => { if (g <= 0) return bar; let b = m.get(g); if (!b) m.set(g, b = dilate(bar, w, h, g)); return b; }, small: () => { if (!S) { const f = Math.max(1, Math.floor(Math.min(w, h) / 700)); S = f > 1 ? { ...shrink(bar, w, h, f), f } : { b: bar, w, h, f }; } return S; }, smallAt: (n) => { const S = LB.small(); let b = ms.get(n); if (!b) ms.set(n, b = dilate(S.b, S.w, S.h, n)); return b; } }; } return LB;
 }
 let warmT = 0; // se adelanta apenas eliges el bote o empiezas a arrastrar el color
@@ -674,7 +676,7 @@ function warmFill(now) { clearTimeout(warmT); const go = () => { if (P && isEt()
 
 // líneas del dibujo i que sirven de borde para el color
 function lineBar(i) {
-  const W = P.w, H = P.h, ln = stageLayer('linea').cels[i], sk = stageLayer('boceto').cels[i], lim = 18 + T.fillTol * 0.6;
+  const W = P.w, H = P.h, ln = withKept('linea', i), sk = withKept('boceto', i), lim = 18 + T.fillTol * 0.6;
   const read = (c) => barFrom(CL.pixels(c.c), lim), L = ln && ln.blank !== true ? read(ln) : null, hasLn = !!L && L.indexOf(1) >= 0;
   if (!sk || sk.blank === true || (hasLn && !T.fillSketch)) return L || new Uint8Array(W * H);
   const K = read(sk); if (hasLn) for (let k = L.indexOf(1); k >= 0; k = L.indexOf(1, k + 1)) K[k] = 1; return K;
@@ -767,20 +769,22 @@ function finishLasso() {
   const L = lasso; lasso = null;
   if (L.pts.length < 3) { renderOverlay(); return; }
   if (L.fill) { lassoFill(L.pts); renderOverlay(); return; }
-  const cel = ensureCel(); if (!cel) { renderOverlay(); return; }
+  const cel = AL().keep ? curCel() : ensureCel(); if (!cel) { renderOverlay(); return; }
   const xs = L.pts.map((p) => p.x), ys = L.pts.map((p) => p.y);
   const x0 = Math.max(0, Math.floor(Math.min(...xs))), y0 = Math.max(0, Math.floor(Math.min(...ys)));
   const x1 = Math.min(P.w, Math.ceil(Math.max(...xs))), y1 = Math.min(P.h, Math.ceil(Math.max(...ys)));
   if (x1 - x0 < 2 || y1 - y0 < 2) { renderOverlay(); return; }
+  if (AL().keep) return floatKept({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, L.pts);
   pushPx(cel);
   const c = mk(x1 - x0, y1 - y0), cx = c.getContext('2d');
   const pth = new Path2D(); L.pts.forEach((p, i) => (i ? pth.lineTo(p.x - x0, p.y - y0) : pth.moveTo(p.x - x0, p.y - y0))); pth.closePath();
   cx.save(); cx.clip(pth); cx.drawImage(cel.c, -x0, -y0); cx.restore();
   const ctx = cel.c.getContext('2d'); ctx.save(); ctx.translate(x0, y0); ctx.globalCompositeOperation = 'destination-out'; ctx.fill(pth); ctx.restore();
-  makeFloat(c, x0, y0, cel, true);
+  makeFloat(c, x0, y0, cel, true); float.pts = L.pts;
 }
 function startTransform() {
   const cel = curCel(); if (!cel) return toast('Este fotograma está vacío');
+  if (AL().keep) return floatKept();
   const b = bbox(cel.c); if (!b) return toast('No hay nada que transformar en este dibujo');
   pushPx(cel);
   const c = mk(b.w, b.h); c.getContext('2d').drawImage(cel.c, -b.x, -b.y);
@@ -797,24 +801,28 @@ function bbox(c) {
   return { x: X, y: Y, w: Math.min(c.width, Math.ceil((x1 + pad + 1) * k)) - X, h: Math.min(c.height, Math.ceil((y1 + pad + 1) * k)) - Y };
 }
 function makeFloat(c, x, y, cel, cut) {
-  float = { c, w: c.width, h: c.height, cx: x + c.width / 2, cy: y + c.height / 2, sx: 1, sy: 1, rot: 0, cel, cut };
+  float = { c, x0: x, y0: y, w: c.width, h: c.height, cx: x + c.width / 2, cy: y + c.height / 2, sx: 1, sy: 1, rot: 0, cel, cut };
   touched(cel, true); showFloatBar(); renderOverlay(); updUndo();
 }
 function showFloatBar() {
   const b = $('floatBar'); b.classList.remove('hide');
-  b.innerHTML = [['check', 'Aplicar', 'fApply', 'primary'], ['flipH', 'Voltear', 'fFlipH'], ['flipV', 'Voltear vertical', 'fFlipV'], ['dup', 'Estampar copia', 'fStamp'], ['copy', 'Copiar', 'fCopy'], ['trash', 'Borrar', 'fDel'], ['close', 'Cancelar', 'fCancel']]
+  b.innerHTML = [['check', 'Aplicar', 'fApply', 'primary'], ...(isEt() && !AL().keep && float.cut ? [['pin', 'Mantener', 'fKeep', 'kp']] : []), ['flipH', 'Voltear', 'fFlipH'], ['flipV', 'Voltear vertical', 'fFlipV'], ['dup', 'Estampar copia', 'fStamp'], ['copy', 'Copiar', 'fCopy'], ['trash', 'Borrar', 'fDel'], ['close', 'Cancelar', 'fCancel']]
     .map(([i, t, id, c]) => `<button id="${id}" class="${c || ''}" title="${t}">${ico(i)}${c ? t : ''}</button>`).join('');
   $('fApply').onclick = commitFloat; $('fCancel').onclick = cancelFloat;
   $('fFlipH').onclick = () => { float.sx *= -1; renderOverlay(); };
   $('fFlipV').onclick = () => { float.sy *= -1; renderOverlay(); };
   $('fStamp').onclick = () => { stampFloat(); float.cx += 20; float.cy += 20; renderOverlay(); toast('Copia estampada'); };
   $('fCopy').onclick = () => { pxClip = { c: float.c, sx: float.sx, sy: float.sy, rot: float.rot }; toast('Recorte copiado (Ctrl+V para pegar)'); };
-  $('fDel').onclick = () => { const cel = float.cel; float = null; $('floatBar').classList.add('hide'); touched(cel); renderOverlay(); updUndo(); };
+  $('fDel').onclick = () => { const F = float; float = null; $('floatBar').classList.add('hide'); touchFloat(F); renderOverlay(); updUndo(); };
+  if ($('fKeep')) $('fKeep').onclick = () => keepIt(float);
 }
-function stampFloat() { const F = float; const x = F.cel.c.getContext('2d'); x.save(); x.translate(F.cx, F.cy); x.rotate(F.rot); x.scale(F.sx, F.sy); x.drawImage(F.c, -F.w / 2, -F.h / 2); x.restore(); }
-export function commitFloat() { if (!float) return; stampFloat(); const cel = float.cel; float = null; $('floatBar').classList.add('hide'); touched(cel); renderOverlay(); updUndo(); }
+function stampFloat() { for (const p of float.parts || [float]) stampOn(p.cel, p.c, float); }
+function stampOn(cel, c, F, ox = 0, oy = 0) { const x = cel.c.getContext('2d'); x.save(); x.translate(F.cx, F.cy); x.rotate(F.rot); x.scale(F.sx, F.sy); x.drawImage(c, ox - F.w / 2, oy - F.h / 2); x.restore(); }
+const touchFloat = (F, quiet) => (F.parts || [F]).forEach((p) => touched(p.cel, quiet));
+export function commitFloat() { if (!float) return; stampFloat(); const F = float; float = null; $('floatBar').classList.add('hide'); touchFloat(F); if (F.parts) renderLayers(); renderOverlay(); updUndo(); }
 function cancelFloat() {
   if (!float) return; const F = float; float = null; $('floatBar').classList.add('hide');
+  if (F.parts) { const e = undoS.pop(); if (e && e.t === 'st') restoreStruct(e); refresh(); updUndo(); return; }
   if (F.cut) { const e = undoS.pop(); if (e && e.t === 'px') putPx(e); }
   touched(F.cel, true); renderOverlay(); updUndo();
 }
@@ -1155,7 +1163,7 @@ function keys(e) {
   if (m && k === 'e') { e.preventDefault(); openExport(api); return; }
   if (m && k === 'a') { e.preventDefault(); setTool('transform'); return; }
   if (m) return;
-  if (e.key === 'Escape') { if (float) cancelFloat(); else if (document.body.matches('.cine,.focus')) exitCine(); else if (playing) stop(); return; }
+  if (e.key === 'Escape') { if (float) cancelFloat(); else if (P && AL().keep) editKept(false); else if (document.body.matches('.cine,.focus')) exitCine(); else if (playing) stop(); return; }
   if (e.key === 'Enter' && float) { commitFloat(); return; }
   if (e.key === ' ') { e.preventDefault(); if (e.repeat) return; if (e.shiftKey || playing) { togglePlay(); return; } spacePan = true; spacePrev = T.tool; setTool('pan'); return; }
   if (e.key === 'Delete' || e.key === 'Backspace') { if (float) $('fDel').click(); else if (e.shiftKey) clearDrawing(); return; }
@@ -1193,7 +1201,7 @@ function goCel(i) { const L = AL(); P.frame = PR.celStart(L, clamp(i, 0, L.cels.
 
 /* ============ operaciones con dibujos (en modo sin capas valen para Boceto, Línea y Color a la vez) ============ */
 const isEt = () => P && P.mode === 'etapas';
-const stageLayer = (k) => P.layers.find((L) => L.kind === k);
+const stageLayer = (k) => P.layers.find((L) => L.kind === k && !!L.keep === !!AL().keep);
 const linked = () => (isEt() ? P.layers : [AL()]);
 function selIdx() { const L = AL(); if (selMode && sel.size) return L.cels.map((c, i) => (sel.has(c) ? i : -1)).filter((i) => i >= 0); const c = cur(); return c ? [c.i] : []; }
 function selectedOrCurrent() { const L = AL(); return selIdx().map((i) => L.cels[i]); }
@@ -1201,47 +1209,47 @@ function lockedMsg() { if (linked().some((L) => L.locked)) { toast('Está bloque
 function insertBlank() {
   stop(); commitFloat(); if (lockedMsg()) return;
   const c = cur(); if (!c) { ensureCel(); return; }
-  pushStruct(); linked().forEach((L) => L.cels.splice(c.i + 1, 0, PR.newCel(P)));
+  pushStruct(); linked().forEach((L) => L.cels.splice(c.i + 1, 0, PR.blankFor(P, L)));
   goCel(c.i + 1); refresh(); dirty();
 }
-function addBlankEnd() { stop(); commitFloat(); if (lockedMsg()) return; pushStruct(); const n = AL().cels.length; linked().forEach((L) => { while (L.cels.length < n) L.cels.push(PR.newCel(P)); L.cels.push(PR.newCel(P)); }); goCel(AL().cels.length - 1); refresh(); dirty(); }
+function addBlankEnd() { stop(); commitFloat(); if (lockedMsg()) return; pushStruct(); const n = AL().cels.length; linked().forEach((L) => { while (L.cels.length < n) L.cels.push(PR.blankFor(P, L)); L.cels.push(PR.blankFor(P, L)); }); goCel(AL().cels.length - 1); refresh(); dirty(); }
 function duplicateCel() {
   const c = cur(); if (!c) return; pushStruct();
-  linked().forEach((L) => { const o = L.cels[c.i]; if (!o) return; const n = PR.newCel(P, o); n.hold = o.hold; n.label = o.label; n._drawn = o._drawn; L.cels.splice(c.i + 1, 0, n); });
+  linked().forEach((L) => { const o = L.cels[c.i]; if (!o) return; const n = L.keep ? PR.blankFor(P, L) : PR.newCel(P, o); n.hold = o.hold; n.label = o.label; n._drawn = o._drawn && !L.keep; L.cels.splice(c.i + 1, 0, n); });
   goCel(c.i + 1); refresh(); dirty();
 }
 function moveCel(d) {
   const idx = selIdx().sort((a, b) => a - b); if (!idx.length) return; const N = AL().cels.length;
   if ((d < 0 && idx[0] === 0) || (d > 0 && idx[idx.length - 1] === N - 1)) return;
   pushStruct(); const first = AL().cels[idx[0]];
-  linked().forEach((L) => { for (const i of d < 0 ? idx : [...idx].reverse()) { const [x] = L.cels.splice(i, 1); L.cels.splice(i + d, 0, x); } });
+  holdKept(() => linked().forEach((L) => { for (const i of d < 0 ? idx : [...idx].reverse()) { const [x] = L.cels.splice(i, 1); L.cels.splice(i + d, 0, x); } }));
   goCel(AL().cels.indexOf(first)); refresh(); dirty();
 }
 function reverseCels() {
   let idx = selIdx(); if (idx.length < 2) idx = AL().cels.map((_, i) => i);
   idx.sort((a, b) => a - b); pushStruct();
-  linked().forEach((L) => { const rev = idx.map((i) => L.cels[i]).reverse(); idx.forEach((i, k) => { if (rev[k]) L.cels[i] = rev[k]; }); });
+  holdKept(() => linked().forEach((L) => { const rev = idx.map((i) => L.cels[i]).reverse(); idx.forEach((i, k) => { if (rev[k]) L.cels[i] = rev[k]; }); }));
   refresh(); dirty(); toast('Orden invertido');
 }
 function copyCels() {
   const idx = selIdx(); if (!idx.length) return;
-  clip = idx.map((i) => ({ hold: AL().cels[i].hold, label: AL().cels[i].label, parts: linked().map((L) => (L.cels[i] ? PR.newCel(P, L.cels[i]) : null)) }));
+  clip = idx.map((i) => ({ hold: AL().cels[i].hold, label: AL().cels[i].label, parts: linked().filter((L) => !L.keep || !isEt()).map((L) => (L.cels[i] ? PR.newCel(P, L.cels[i]) : null)) }));
   toast(idx.length === 1 ? 'Dibujo copiado' : idx.length + ' dibujos copiados'); renderCelbar();
 }
 function pasteCels() {
   if (!clip) return toast('Primero copia un dibujo'); if (lockedMsg()) return;
   pushStruct(); const c = cur(); let at = c ? c.i + 1 : AL().cels.length; const start = at;
-  for (const k of clip) { linked().forEach((L, j) => { const n = PR.newCel(P, k.parts[j] || (j > 0 && isEt() ? null : k.parts[0])); n.hold = k.hold; n.label = k.label; n._drawn = true; L.cels.splice(at, 0, n); }); at++; }
+  for (const k of clip) { let j = -1; linked().forEach((L) => { if (!L.keep) j++; const n = L.keep ? PR.blankFor(P, L) : PR.newCel(P, k.parts[j] || (j > 0 && isEt() ? null : k.parts[0])); n.hold = k.hold; n.label = k.label; n._drawn = !L.keep; L.cels.splice(at, 0, n); }); at++; }
   goCel(at - 1); refresh(); dirty();
 }
 function labelCels(a) {
   const cols = [null, '#FF405F', '#f08a24', '#f2c12e', '#3fae5b', '#4342FF', '#8a4fd1'];
   menu(a, cols.map((c) => ({ label: c ? '●  ' + ({ '#FF405F': 'Rojo', '#f08a24': 'Naranja', '#f2c12e': 'Amarillo', '#3fae5b': 'Verde', '#4342FF': 'Azul', '#8a4fd1': 'Morado' })[c] : 'Sin etiqueta', run: () => { pushStruct(); const idx = selIdx(); linked().forEach((L) => idx.forEach((i) => L.cels[i] && (L.cels[i].label = c))); renderPanel(); dirty(); } })));
 }
-function clearDrawing() { const c = curCel(); if (!c) return; pushPx(c); c.c.getContext('2d').clearRect(0, 0, P.w, P.h); touched(c); refresh(); }
+function clearDrawing() { const c = curCel() && ensureCel(); if (!c) return; pushPx(c); c.c.getContext('2d').clearRect(0, 0, P.w, P.h); touched(c); refresh(); }
 function deleteCels() {
   const idx = selIdx(); if (!idx.length) return; const set = new Set(idx);
-  pushStruct(); linked().forEach((L) => (L.cels = L.cels.filter((_, i) => !set.has(i)))); sel.clear();
+  pushStruct(); holdKept(() => linked().forEach((L) => (L.cels = L.cels.filter((_, i) => !set.has(i))))); sel.clear();
   if (AL().cels.length) goCel(Math.min(Math.min(...idx), AL().cels.length - 1)); refresh(); dirty();
   toast(idx.length === 1 ? 'Dibujo borrado (puedes deshacer)' : idx.length + ' dibujos borrados (puedes deshacer)');
 }
@@ -1276,15 +1284,17 @@ const STAGES = [['boceto', 'Boceto', '', 'pencil'], ['linea', 'Vector', '', 'nod
 function renderStageBar() {
   const bar = $('stageBar'); if (!bar) return; bar.classList.toggle('hide', !isEt());
   if (!isEt()) { bar.innerHTML = ''; delete bar.dataset.key; delete document.body.dataset.stage; return; }
-  const k = AL().kind, show = T.sketchShow !== false; document.body.dataset.stage = k;
-  const key = k + '|' + show; if (bar.dataset.key === key) return; bar.dataset.key = key;
+  const k = AL().kind, show = T.sketchShow !== false, ed = !!AL().keep, has = P.layers.some((L) => L.keep); paintKeep(); document.body.dataset.stage = k;
+  const key = [k, show, ed, has].join('|'); if (bar.dataset.key === key) return; bar.dataset.key = key;
   const at = STAGES.findIndex((q) => q[0] === k), was = bar.querySelector('.steps');
   if (was) { was.style.setProperty('--at', at); was.querySelectorAll('.st').forEach((b, i) => { b.classList.toggle('on', i === at); b.setAttribute('aria-selected', i === at); }); while (was.nextSibling) was.nextSibling.remove(); }
   else bar.innerHTML = `<div class="steps" role="tablist" style="--at:${at}"><i class="glide"></i>${STAGES.map(([id, n, c, ic], i) => `<button role="tab" aria-selected="${id === k}" class="st ${id === k ? 'on' : ''}" data-st="${id}">${ico(ic)}<span>${n}</span></button>`).join('')}</div>`;
   bar.insertAdjacentHTML('beforeend', (k === 'boceto' ? '' : `<button class="ib ${show ? 'on' : ''}" id="sbEye" title="El boceto que se ve debajo" aria-label="Boceto debajo">${ico(show ? 'eye' : 'eyeoff')}</button>`)
-    + (k === 'linea' ? `<button class="tb go" id="sbVec" title="Convierte el boceto en líneas limpias">${ico('pen')}<span>Pasar a vector</span></button>` : k === 'color' ? `<button class="tb go" id="sbAll" title="Lleva estos colores a los otros dibujos">${ico('fill')}<span>Pintar los demás</span></button>` : ''));
+    + (has ? `<button class="tb ${ed ? 'go' : ''}" id="sbKeep" title="Lo que se mantiene igual en varios dibujos" aria-pressed="${ed}">${ico('pin')}<span>Fijo</span></button>` : '')
+    + (ed ? '' : k === 'linea' ? `<button class="tb go" id="sbVec" title="Convierte el boceto en líneas limpias">${ico('pen')}<span>Pasar a vector</span></button>` : k === 'color' ? `<button class="tb go" id="sbAll" title="Lleva estos colores a los otros dibujos">${ico('fill')}<span>Pintar los demás</span></button>` : ''));
   bar.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => setStage(b.dataset.st)));
   if ($('sbEye')) $('sbEye').onclick = (e) => sketchPop(e.currentTarget);
+  if ($('sbKeep')) $('sbKeep').onclick = () => editKept(!AL().keep);
   if ($('sbVec')) $('sbVec').onclick = vectorizeBox;
   if ($('sbAll')) $('sbAll').onclick = paintOthersBox;
 }
@@ -1297,7 +1307,7 @@ function sketchPop(a) {
   if (p.querySelector('#skF')) p.querySelector('#skF').onchange = (e) => { T.fillSketch = e.target.checked; saveT(); };
 }
 export function setStage(kind) {
-  if (!isEt()) return; const i = P.layers.findIndex((L) => L.kind === kind); if (i < 0 || i === P.al) return;
+  if (!isEt()) return; const i = P.layers.findIndex((L) => L.kind === kind && !!L.keep === !!AL().keep); if (i < 0 || i === P.al) return;
   commitFloat(); T.stageBrush = T.stageBrush || {};
   const prev = AL().kind; if (T.tool === 'brush') T.stageBrush[prev] = T.brush;
   P.al = i; if (T.stageBrush[kind]) T.brush = T.stageBrush[kind];
@@ -1305,6 +1315,60 @@ export function setStage(kind) {
   if (kind !== 'color' && (T.tool === 'fill' || T.tool === 'lassofill')) T.tool = 'brush';
   if (kind === 'color' && T.tool === 'brush' && !T.stageBrush.color) T.brush = 'marker';
   saveT(); syncTools(); refresh(); dirty();
+}
+
+/* ============ mantener: algo que se queda quieto en varios dibujos ============ */
+// Vive debajo, en sus propias capas (una por paso) que el usuario nunca ve como capas. Ver celOf en project.js.
+const keptLayer = (k) => P.layers.find((L) => L.keep && L.kind === k);
+const like = (n, o) => { n.hold = o.hold; n.label = o.label; return n; };
+// para cambiar lo fijo desde un dibujo en adelante, ese dibujo primero deja de copiar al anterior
+function ownCel(L, i) { if (!L.keep || !L.cels[i].same) return PR.celOf(L, i); pushStruct(); L.cels[i] = like(PR.newCel(P, PR.celOf(L, i)), L.cels[i]); refresh({ noPanel: true }); return L.cels[i]; }
+function withKept(kind, i) { // las líneas del dibujo más las fijas: para el bote, todas son borde
+  const L = stageLayer(kind), c = PR.celOf(L, i), K = !L.keep && keptLayer(kind), f = K && PR.celOf(K, i); if (!f || isBlankQuick(f)) return c; if (!c || c.blank === true) return f;
+  const m = mk(P.w, P.h), x = m.getContext('2d'); x.drawImage(f.c, 0, 0); x.drawImage(c.c, 0, 0); return { c: m, blank: null };
+}
+// borrar o mover dibujos sin que cambie lo fijo que se ve en los que quedan
+function holdKept(fn) {
+  const was = new Map(); for (const L of P.layers) if (L.keep) L.cels.forEach((c, i) => was.set(c, PR.celOf(L, i))); fn();
+  for (const L of P.layers) if (L.keep) { let prev = null; L.cels.forEach((c, i) => { const w = was.get(c) || c; if (c.same && (i === 0 || w !== prev)) L.cels[i] = like(PR.newCel(P, w), c); prev = w; }); }
+}
+function cutFrom(cel, R, pts) { // recorta de cel la zona R (o lo que encierra el lazo) y devuelve el recorte
+  const c = mk(R.w, R.h), x = c.getContext('2d'), y = cel.c.getContext('2d'); let p = null; if (pts) { p = new Path2D(); pts.forEach((q, i) => (i ? p.lineTo(q.x - R.x, q.y - R.y) : p.moveTo(q.x - R.x, q.y - R.y))); p.closePath(); x.clip(p); }
+  x.drawImage(cel.c, -R.x, -R.y); y.save(); y.translate(R.x, R.y); y.globalCompositeOperation = 'destination-out'; if (p) y.fill(p); else y.fillRect(0, 0, R.w, R.h); y.restore(); return c;
+}
+const emptyCv = (c) => { const d = new Uint32Array(CL.pixels(c).data.buffer); for (let i = 0; i < d.length; i++) if (d[i] >>> 24 > 8) return false; return true; };
+// F: lo elegido con el lazo o con Mover (aunque ya lo hayas movido); sin F, el dibujo completo
+function keepIt(F) {
+  if (F) cancelFloat(); else commitFloat(); stop(); if (lockedMsg()) return; const c = cur(); if (!c) return toast('Este fotograma está vacío'); const i = c.i;
+  const R = F && F.pts ? { x: F.x0, y: F.y0, w: F.w, h: F.h } : { x: 0, y: 0, w: P.w, h: P.h }, M = F || { cx: P.w / 2, cy: P.h / 2, w: P.w, h: P.h, sx: 1, sy: 1, rot: 0, x0: 0, y0: 0 };
+  const base = P.layers.filter((L) => !L.keep), got = []; for (const L of base) { const o = L.cels[i]; if (!o || isBlankQuick(o)) continue; const n = like(PR.newCel(P, o), o), part = cutFrom(n, R, F?.pts); if (!emptyCv(part)) got.push([L, n, part]); }
+  if (!got.length) return toast('Dibuja algo primero y después lo mantienes'); pushStruct();
+  if (!keptLayer('color')) { P.layers.unshift(...base.map((B) => { const L = PR.newLayer(P, 'Fijo · ' + B.name); L.kind = B.kind; L.keep = true; L.cels = B.cels.map((o, k) => { const n = like(PR.blankFor(P, L), o); n.same = k > 0; return n; }); return L; })); P.al += base.length; }
+  for (const [L, n, part] of got) { L.cels[i] = n; n._drawn = !isBlankQuick(n); const K = keptLayer(L.kind); while (K.cels.length < L.cels.length) K.cels.push(PR.blankFor(P, K));
+    // en los que siguen y ya tenían su propio cambio, también se agrega
+    const old = K.cels.map((_, k) => PR.celOf(K, k)); K.cels.forEach((o, k) => { if (k !== i && (k < i || o.same)) return; const m = like(PR.newCel(P, old[k]), o); stampOn(m, part, M, R.x - M.x0, R.y - M.y0); m._drawn = true; K.cels[k] = m; }); }
+  if (T.tool === 'transform' || T.tool === 'lasso') setTool('brush'); refresh(); dirty(); toast('Se mantiene desde este dibujo. Para cambiarlo más adelante, toca «Fijo».', 3800);
+}
+function floatKept(R, pts) { // en lo fijo se mueve todo junto: boceto, línea y color
+  const i = cur()?.i; if (i == null) return; const Ls = P.layers.filter((L) => L.keep && !isBlankQuick(PR.celOf(L, i)));
+  if (!R) for (const L of Ls) { const b = bbox(PR.celOf(L, i).c); if (!b) continue; if (!R) R = b; else { const x = Math.min(R.x, b.x), y = Math.min(R.y, b.y); R = { x, y, w: Math.max(R.x + R.w, b.x + b.w) - x, h: Math.max(R.y + R.h, b.y + b.h) - y }; } }
+  if (!R) return toast('En este dibujo no hay nada fijo'); pushStruct(); const parts = [], view = mk(R.w, R.h), v = view.getContext('2d');
+  for (const L of Ls) { const o = L.cels[i], n = like(PR.newCel(P, PR.celOf(L, i)), o), c = cutFrom(n, R, pts); if (emptyCv(c)) continue; L.cels[i] = n; parts.push({ cel: n, c }); v.globalAlpha = screenOp(L, P.layers.indexOf(L)); v.drawImage(c, 0, 0); }
+  if (!parts.length) { undoS.pop(); updUndo(); renderOverlay(); return toast('Ahí no hay nada fijo'); }
+  makeFloat(view, R.x, R.y, parts[0].cel, true); float.parts = parts; refresh({ noPanel: true });
+}
+function editKept(on) { // cambiar lo fijo: desde el dibujo en el que estás hacia adelante
+  commitFloat(); stop(); const k = AL().kind, i = P.layers.findIndex((L) => L.kind === k && !!L.keep === on); if (i < 0) return; sel.clear(); selMode = false; tEdit = null; $('toast').classList.remove('show'); if (['route', 'transform', 'lasso'].includes(T.tool)) setTool('brush'); P.al = i; refresh();
+}
+function dropKept() { // quitarlo desde este dibujo
+  commitFloat(); const c = cur(); if (!c) return; pushStruct(); for (const L of P.layers) if (L.keep) L.cels.forEach((o, k) => { if (k >= c.i) { const n = like(PR.newCel(P), o); n.same = k > c.i; L.cels[k] = n; } });
+  if (P.layers.every((L) => !L.keep || L.cels.every((o) => isBlankQuick(o)))) { const k = AL().kind; P.layers = P.layers.filter((L) => !L.keep); P.al = P.layers.findIndex((L) => L.kind === k); } else editKept(false);
+  refresh(); dirty(); toast('Quitado desde este dibujo (puedes deshacer)');
+}
+function paintKeep() {
+  const B = $('keepBar'), on = !!AL().keep; B.classList.toggle('hide', !on || playing); if (!on) return; const c = cur(), n = String(c ? c.i + 1 : 0); if (B.dataset.n === n) return; B.dataset.n = n;
+  B.innerHTML = `<span class="rh">Cambias lo fijo desde el dibujo ${n}</span><button data-a="move" title="Mover, girar o agrandar">${ico('transform')}Mover</button><button data-a="del" class="dangerTxt" title="Ya no aparece desde este dibujo">${ico('trash')}Quitar</button><button data-a="ok" class="primary">Listo</button>`;
+  B.onclick = (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'move') startTransform(); else if (a === 'del') dropKept(); else if (a === 'ok') editKept(false); };
 }
 
 /* ============ pasar el boceto a vector (líneas limpias en la pestaña Línea) ============ */
@@ -1452,7 +1516,7 @@ function renderCards(body) {
 }
 const tcache = new WeakMap();
 function thumbFor(i, cel) {
-  const et = isEt(), key = et ? P.layers.map((L) => { const c = L.cels[i]; return c ? c.id + (c.v || '') + L.visible + L.opacity : '-'; }).join('|') + P.al : cel.id + (cel.v || '');
+  const et = isEt(), key = et ? P.layers.map((L) => { const c = PR.celOf(L, i); return c ? c.id + (c.v || '') + L.visible + L.opacity : '-'; }).join('|') + AL().kind : cel.id + (cel.v || '');
   let e = tcache.get(cel); if (e && e.key === key && e.t.height === Math.round(128 * P.h / P.w)) { if (et) e.t.dataset.idx = i; return e.t; }
   const t = mk(128, Math.round(128 * P.h / P.w)); if (et) { t.dataset.idx = i; compositeIdx(t.getContext('2d'), i, t.width, t.height); } else { t.dataset.cel = cel.id; drawThumb(cel, t); }
   tcache.set(cel, { key, t }); return t;
@@ -1499,7 +1563,7 @@ function holdMenu(cards) {
 }
 function reorder(idx, at) {
   if (idx.every((v, k) => v === at + k)) return; if (lockedMsg()) return; const g = new Set(idx), first = AL().cels[idx[0]]; pushStruct();
-  linked().forEach((L) => { const mv = idx.map((i) => L.cels[i]).filter(Boolean), rest = L.cels.filter((_, i) => !g.has(i)); rest.splice(at, 0, ...mv); L.cels = rest; });
+  holdKept(() => linked().forEach((L) => { const mv = idx.map((i) => L.cels[i]).filter(Boolean), rest = L.cels.filter((_, i) => !g.has(i)); rest.splice(at, 0, ...mv); L.cels = rest; }));
   goCel(AL().cels.indexOf(first)); refresh(); dirty();
 }
 function cardMenu(i) {
@@ -1507,7 +1571,7 @@ function cardMenu(i) {
   const a = document.querySelector(`.card[data-i="${i}"]`); if (!a) return; const n = selIdx().length, N = AL().cels.length, cel = AL().cels[i];
   const A = [['dup', 'Duplicar', duplicateCel], ['blank', 'En blanco después', insertBlank], ['prev', 'Mover antes', () => moveCel(-1), i === 0], ['next', 'Mover después', () => moveCel(1), i >= N - 1],
     ['copy', 'Copiar', copyCels], ['paste', 'Pegar después', pasteCels, !clip], ['select', 'Elegir varios', () => { selMode = true; tKey++; sel = new Set([cel]); renderPanel(); }], ['tag', 'Etiqueta', () => labelCels(document.querySelector('.card.cur') || $('bottom'))],
-    ['replace', 'Cambiar por imagen', replaceDrawing], ['sort', n > 1 ? 'Invertir los elegidos' : 'Invertir todo', reverseCels], ['clear', 'Limpiar', clearDrawing], ['trash', n > 1 ? `Borrar los ${n}` : 'Borrar', deleteCels, false, 1]];
+    ['replace', 'Cambiar por imagen', replaceDrawing], ['sort', n > 1 ? 'Invertir los elegidos' : 'Invertir todo', reverseCels], ['clear', 'Limpiar', clearDrawing], ...(isEt() && !AL().keep && n === 1 ? [['pin', 'Mantener', () => keepIt()]] : []), ['trash', n > 1 ? `Borrar los ${n}` : 'Borrar', deleteCels, false, 1]];
   const p = pop(a, `<h3>${n > 1 ? n + ' dibujos elegidos' : 'Dibujo ' + (i + 1)}</h3><div class="ctime"><button data-d="-1" aria-label="Menos tiempo">${ico('minus')}</button><span><b></b><small></small></span><button data-d="1" aria-label="Más tiempo">${ico('plus')}</button></div>
     <div class="cacts">${A.map(([ic, t, , off, red], k) => `<button data-k="${k}" ${off ? 'disabled' : ''} class="${red ? 'dangerTxt' : ''}">${ico(ic)}<span>${t}</span></button>`).join('')}</div>`, 'cpop');
   const time = () => { p.querySelector('.ctime b').textContent = frames(cel.hold); p.querySelector('.ctime small').textContent = secs(cel.hold); }; time();
@@ -1516,7 +1580,7 @@ function cardMenu(i) {
 let cw = 26;
 function renderTimeline(body) {
   const n = Math.max(len() + 12, 48); const sc = body.scrollLeft, st = body.scrollTop;
-  const rows = P.layers.map((L, i) => ({ L, i })).reverse();
+  const rows = P.layers.map((L, i) => ({ L, i })).filter((r) => !r.L.keep).reverse();
   const inout = P.inM != null || P.outM != null ? `<div class="tl-inout" style="left:${(P.inM ?? 0) * cw}px;width:${((P.outM ?? len() - 1) - (P.inM ?? 0) + 1) * cw}px"></div>` : '';
   body.innerHTML = `<div class="tl"><div class="tl-heads"><div class="tl-ruler" style="padding-left:8px;font-weight:600">${isEt() ? 'Etapas' : 'Capas'}</div>
       ${rows.map(({ L, i }) => `<div class="tl-head ${i === P.al ? 'cur' : ''}" data-l="${i}"><button data-a="vis" title="Mostrar u ocultar">${ico(L.visible ? 'eye' : 'eyeoff')}</button><button data-a="lock" title="Bloquear">${ico(L.locked ? 'lock' : 'unlock')}</button><span class="nm">${esc(L.name)}</span><button data-a="more" title="Opciones">${ico('more')}</button></div>`).join('')}
@@ -1552,7 +1616,7 @@ function renderTimeline(body) {
   };
 }
 function renderXSheet(body) {
-  const n = len(); const rows = Math.max(n + 8, 24); const layers = P.layers.map((L, i) => ({ L, i })).reverse(); const st = body.scrollTop;
+  const n = len(); const rows = Math.max(n + 8, 24); const layers = P.layers.map((L, i) => ({ L, i })).filter((r) => !r.L.keep).reverse(); const st = body.scrollTop;
   const cell = (L, f) => { const c = PR.celAt(L, f); if (!c) return { t: '', cls: '' }; return c.start === f ? { t: String(c.i + 1), cls: 'c-on' } : { t: '|', cls: 'cont' }; };
   body.innerHTML = `<div class="xs"><div><table><thead><tr><th>Fot.</th>${layers.map(({ L }) => `<th>${esc(L.name)}</th>`).join('')}<th>Notas</th></tr></thead><tbody>
     ${Array.from({ length: rows }, (_, f) => `<tr data-f="${f}" class="${f === P.frame ? 'cur' : ''}"><td class="fr">${f + 1}</td>${layers.map(({ L, i }) => { const c = cell(L, f); return `<td class="${c.cls}" data-l="${i}">${c.t}</td>`; }).join('')}<td class="notes"><input data-n="${f}" value="${esc(P.notes[f] || '')}" aria-label="Nota del fotograma ${f + 1}"></td></tr>`).join('')}
@@ -1629,7 +1693,7 @@ async function onImages(files) {
   const first = at;
   for (let i = 0; i < files.length; i++) {
     $('imTxt').textContent = `${i + 1} de ${files.length}: ${files[i].name}`;
-    try { const bmp = await createImageBitmap(files[i]); const n = PR.newCel(P); placeImage(n.c, bmp, imp.f); bmp.close?.(); if (imp.w || imp.g) processImage(n.c, imp); n._drawn = true; L.cels.splice(at, 0, n); if (isEt()) P.layers.forEach((K) => { if (K !== L) K.cels.splice(at, 0, PR.newCel(P)); }); at++; ok++; } catch (e) {}
+    try { const bmp = await createImageBitmap(files[i]); const n = PR.newCel(P); placeImage(n.c, bmp, imp.f); bmp.close?.(); if (imp.w || imp.g) processImage(n.c, imp); n._drawn = true; L.cels.splice(at, 0, n); if (isEt()) P.layers.forEach((K) => { if (K !== L) K.cels.splice(at, 0, PR.blankFor(P, K)); }); at++; ok++; } catch (e) {}
     $('imBar').style.width = ((i + 1) / files.length * 100) + '%'; await sleep(0);
   }
   closeModal(); if (L.cels.length) goCel(first); refresh(); dirty();
@@ -1650,7 +1714,7 @@ async function onVideo(file) {
     b.querySelector('#vdGo').disabled = true; pushStruct(); const et = isEt(); const L = et ? stageLayer('boceto') : PR.newLayer(P, 'Referencia'); if (!et) { L.opacity = 0.45; L.locked = true; }
     for (let i = 0; i < total; i++) {
       v.currentTime = i / P.fps; await new Promise((r) => { v.onseeked = r; setTimeout(r, 1500); });
-      const n = PR.newCel(P); placeImageAny(n.c, v, true); n._drawn = true; L.cels.push(n); if (et) P.layers.forEach((K) => { if (K !== L) K.cels.push(PR.newCel(P)); });
+      const n = PR.newCel(P); placeImageAny(n.c, v, true); n._drawn = true; L.cels.push(n); if (et) P.layers.forEach((K) => { if (K !== L) K.cels.push(PR.blankFor(P, K)); });
       $('vdBar').style.width = ((i + 1) / total * 100) + '%'; if (i % 4 === 0) await sleep(0);
     }
     if (!et) { P.layers.splice(1, 0, L); if (P.al >= 1) P.al++; } URL.revokeObjectURL(url); closeModal(); refresh(); dirty(); toast(et ? 'Video importado en el Boceto, al final de la animación' : 'Video importado en la capa «Referencia»');

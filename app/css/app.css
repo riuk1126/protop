@@ -421,6 +421,7 @@ body.cine #vp{background:#000}
 
 /* pantallas más chicas: se van textos repetidos, nunca los botones */
 @media(max-width:1000px){.ed-top .go span{display:none}.ed-top .go{width:36px;padding:0}.ppick button:not(.accent) span{display:none}}
+@media(max-width:600px){.rbar .rh{display:none}.rbar button{flex:none}.ed-top{overflow-x:auto;scrollbar-width:none}.ed-top>*,#stageBar>*{flex:none}}
 @media(max-width:760px){.steps{grid-template-columns:repeat(3,40px)}.glide{width:40px;transform:translateX(calc(var(--at)*40px))}.st span{display:none}}
 @media(max-height:700px){.rail button,.pcb>button,.pcb .rcol{min-height:33px}.rail hr,.pcb hr{margin:3px 0}.rail .i{width:18px;height:18px}}
 .pop,.menu{animation:popin .13s cubic-bezier(.2,.9,.3,1)}.mbox{animation:rise .2s cubic-bezier(.2,.9,.3,1)}
@@ -468,4 +469,5 @@ body.cine #vp{background:#000}
 .rbar{align-items:center;white-space:nowrap;max-width:calc(100% - 130px);overflow-x:auto;scrollbar-width:none}
 .rbar button{min-height:40px;padding:0 10px;gap:5px;flex:none}.rbar .i{width:18px;height:18px}.rbar button:disabled{opacity:.35}
 .rbar .rn{display:flex;align-items:center;background:var(--bg);border-radius:10px;flex:none}.rbar .rn b{min-width:76px;text-align:center;font-weight:600;font-size:14px;font-variant-numeric:tabular-nums}.rbar .rh{padding:0 12px;color:var(--mute)}
+#floatBar:not(.hide)~#keepBar{display:none}.floatbar .kp{color:var(--blue2)}
 .rbar .primary{background:var(--blue);color:var(--on);border-color:transparent}

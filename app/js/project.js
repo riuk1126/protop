@@ -32,9 +32,13 @@ export const projLen = (P) => Math.max(1, ...P.layers.map(layerLen));
 // dibujo de una capa en un fotograma (o null si la capa ya terminó)
 export function celAt(L, f) {
   let s = 0;
-  for (let i = 0; i < L.cels.length; i++) { const c = L.cels[i]; if (f < s + c.hold) return { cel: c, i, start: s }; s += c.hold; }
+  for (let i = 0; i < L.cels.length; i++) { const c = L.cels[i]; if (f < s + c.hold) return { cel: L.keep ? celOf(L, i) : c, i, start: s }; s += c.hold; }
   return null;
 }
+// Lo que se mantiene: capas «keep», debajo de los dibujos. Un dibujo con same=true muestra lo mismo que el anterior,
+// así que cambiar uno cambia también los que siguen, hasta el próximo cambio.
+export function celOf(L, i) { if (L.keep) while (i > 0 && L.cels[i]?.same) i--; return L.cels[i]; }
+export function blankFor(P, L) { const n = newCel(P); n.same = !!L.keep; return n; }
 export function celStart(L, i) { let s = 0; for (let k = 0; k < i; k++) s += L.cels[k].hold; return s; }
 
 /* ---------- guardar y abrir ---------- */
@@ -67,8 +71,8 @@ export function meta(P) {
   return {
     id: P.id, owner: P.owner, name: P.name, w: P.w, h: P.h, fps: P.fps, paper: P.paper, paperTex: P.paperTex, mode: P.mode || 'capas', folder: P.folder || null,
     al: P.al, frame: P.frame, inM: P.inM, outM: P.outM, notes: P.notes, camera: P.camera, xnotes: P.xnotes, routes: P.routes || [], routeOff: !!P.routeOff,
-    created: P.created, updated: Date.now(), rev: P.rev || 0, syncDirty: P.syncDirty ?? true, drawings: P.layers.reduce((s, L) => s + L.cels.length, 0), length: projLen(P),
-    layers: P.layers.map((L) => ({ id: L.id, name: L.name, kind: L.kind || null, visible: L.visible, opacity: L.opacity, locked: L.locked, cels: L.cels.map((c) => ({ id: c.id, hold: c.hold, label: c.label, v: c.v || c.id, uv: c.uv || null })) })),
+    created: P.created, updated: Date.now(), rev: P.rev || 0, syncDirty: P.syncDirty ?? true, drawings: P.layers.reduce((s, L) => s + (L.keep ? 0 : L.cels.length), 0), length: projLen(P),
+    layers: P.layers.map((L) => ({ id: L.id, name: L.name, kind: L.kind || null, keep: !!L.keep, visible: L.visible, opacity: L.opacity, locked: L.locked, cels: L.cels.map((c) => ({ id: c.id, hold: c.hold, label: c.label, same: c.same || undefined, v: c.v || c.id, uv: c.uv || null })) })),
   };
 }
 export async function save(P, thumb, fromSync) {
@@ -128,7 +132,7 @@ export async function fromFile(file, owner, onProgress) {
     const L = { ...Lm, id: uid(), cels: [] };
     for (const cm of Lm.cels) {
       const f = zip.file('dibujos/' + cm.id + '.png');
-      L.cels.push(await openCel({ id: uid(), v: uid(), hold: cm.hold, label: cm.label || null, dirty: true }, f ? await f.async('blob') : null, m.w, m.h, cold));
+      L.cels.push(await openCel({ id: uid(), v: uid(), hold: cm.hold, label: cm.label || null, same: cm.same, dirty: true }, f ? await f.async('blob') : null, m.w, m.h, cold));
       onProgress?.(++n / total);
     }
     P.layers.push(L);

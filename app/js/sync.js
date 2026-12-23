@@ -161,7 +161,7 @@ async function push(owner, id, R) {
     await upload(celPath(owner, id, c.id), blob, 'image/png'); bytes += blob.size; uploaded.set(c.id, c.v);
   }
   const { thumb, owner: _o, syncDirty, rev, ...meta } = rec;
-  meta.layers = rec.layers.map((L) => ({ ...L, cels: L.cels.map((c) => ({ id: c.id, hold: c.hold, label: c.label, v: c.v })) }));
+  meta.layers = rec.layers.map((L) => ({ ...L, cels: L.cels.map((c) => ({ id: c.id, hold: c.hold, label: c.label, same: c.same || undefined, v: c.v })) }));
   const body = { nombre: rec.name, meta, mini: (thumb || '').length < 200000 ? thumb : null, dispositivo: device(), actualizado: new Date(Math.max(Date.now(), rec.updated || 0)).toISOString(), borrado: false };
   let newRev;
   if (R) {
