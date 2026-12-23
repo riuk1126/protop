@@ -1,13 +1,13 @@
 {
   "name": "protop",
   "productName": "Protop",
-  "version": "4.9.0",
+  "version": "4.9.1",
   "description": "Estudio de animación cuadro a cuadro: dibuja, dale tiempo y mira tus dibujos moverse.",
   "main": "desktop/main.js",
   "author": { "name": "Mayckol Mori · Arquizo", "email": "mayckol@arquizo.com" },
   "license": "UNLICENSED",
   "private": true,
-  "protop": { "minShell": "1.0.0", "notes": "Conoce a Fenso: nueva animación de inicio. La historia completa sale la primera vez y después una versión corta; con un toque la saltas." },
+  "protop": { "minShell": "1.0.0", "notes": "Al final del inicio Fenso guiña el ojo, salta y se va, y queda tu logo." },
   "scripts": {
     "start": "electron .",
     "version-js": "node scripts/version.js",
