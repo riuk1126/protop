@@ -36,6 +36,7 @@ const P = {
   folderin: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h7M12.500 10l3 3-3 3"/>',
   swap: '<path d="M7 4 3 8l4 4M3 8h13M17 12l4 4-4 4M21 16H8"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>',
+  route: '<path d="M4 19C5 9 11 5 20 5"/><path d="m3.500 14.500 4 1.500M7 8.700l3 3M13.500 4.500l1 4"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   zone: '<path d="M12 3c5 0 9 3.200 9 7.500S17 19 12 19 3 15 3 10.500 7 3 12 3z" stroke-dasharray="3 3"/><path d="M8 8h8M7 11h10M9 14h6"/>',
   more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
