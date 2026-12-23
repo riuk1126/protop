@@ -1,4 +1,5 @@
 // Editor de Protop: lienzo, herramientas, papel cebolla, capas, línea de tiempo y X-Sheet
+import { logoSVG } from './logo.js';
 import { swallow, $, esc, clamp, sleep, mk, ico, toast, modal, closeModal, confirmBox, promptBox, menu, closeMenu } from './ui.js';
 import { BRUSHES, brushById, dab, seg, path as drawPath, preview as brushPreview } from './brushes.js';
 import { recognize, shapePoints, center as shapeCenter } from './shapes.js';
@@ -143,7 +144,7 @@ function renderOnion() {
   const N = L.cels.length;
   for (let k = 5; k >= 1; k--) {
     if (T.onion.prevOn[k - 1]) { let j = idx - k; if (T.wrap) j = (j + N) % N; const c = L.cels[j]; if (c && j !== idx) draw(c, '#FF405F', T.onion.prev[k - 1]); }
-    if (T.onion.nextOn[k - 1] && here) { let j = idx + k; if (T.wrap) j = j % N; const c = L.cels[j]; if (c && j !== idx) draw(c, '#4342FF', T.onion.next[k - 1]); }
+    if (T.onion.nextOn[k - 1] && here) { let j = idx + k; if (T.wrap) j = j % N; const c = L.cels[j]; if (c && j !== idx) draw(c, '#0fae5f', T.onion.next[k - 1]); }
   }
   x.globalAlpha = 1;
 }
@@ -159,8 +160,8 @@ const secs = (f) => (f / P.fps).toLocaleString('es-PE', { minimumFractionDigits:
 const frames = (n) => `${n} ${n === 1 ? 'fotograma' : 'fotogramas'}`;
 function counters() {
   const c = cur(), N = AL().cels.length;
-  $('fDraw').textContent = c ? `Dibujo ${c.i + 1} de ${N}` : 'Sin dibujo aquí';
-  $('fTime').textContent = `Fotograma ${P.frame + 1} de ${len()} · dura ${secs(len())}`;
+  $('fDraw').textContent = c ? `${c.i + 1} / ${N}` : `– / ${N}`; $('fDraw').title = 'Dibujo actual';
+  $('fTime').textContent = secs(len()); $('fTime').title = `Fotograma ${P.frame + 1} de ${len()}`;
   const fs = $('flipSlider'); fs.max = Math.max(0, len() - 1); fs.value = P.frame; fs.style.setProperty('--v', len() > 1 ? clamp(P.frame / (len() - 1), 0, 1) : 0);
   const zp = $('tZoomPct'); if (zp) zp.textContent = Math.round(view.s * 100) + '%';
   $('vpTag').textContent = `${Math.round(view.s * 100)}%` + (view.r ? ` · ${view.r}°` : '') + (view.m < 0 ? ' · espejo' : '');
@@ -185,7 +186,7 @@ export function fit() {
   // la mesa ocupa toda la pantalla: el encuadre solo evita lo que tapan los paneles
   const R = el.getBoundingClientRect(), G = 6, cine = document.body.matches('.cine,.focus'), box = (id) => { const e = $(id), q = e && e.getBoundingClientRect(); return q && q.width && getComputedStyle(e).visibility !== 'hidden' ? q : null; };
   let it = G, ib = G, il = G, ir = G; const bt = box('bottom'); if (bt && bt.height) ib = R.bottom - bt.top + G;
-  if (!cine) { const tp = box('toolbar') || box('stageBar') || box('tUndo'); if (tp) it = tp.bottom - R.top + G; for (const id of ['rail', 'pcb']) { const q = box(id); if (!q) continue; if (q.left + q.width / 2 < R.left + R.width / 2) il = q.right - R.left + G; else ir = R.right - q.left + G; } }
+  if (!cine) { const tp = box('toolbar') || box('topbar'); if (tp) it = tp.bottom - R.top + G; for (const id of ['railbox', 'pcbox']) { const q = box(id); if (!q) continue; if (q.left + q.width / 2 < R.left + R.width / 2) il = q.right - R.left + G; else ir = R.right - q.left + G; } }
   const aw = Math.max(50, w - il - ir), ah = Math.max(50, h - it - ib);
   view.s = Math.min(aw / P.w, ah / P.h) * 1; view.r = 0;
   placeWorldAt({ x: P.w / 2, y: P.h / 2 }, il + aw / 2, it + ah / 2); applyView(); $('tRotSel').value = '0';
@@ -220,22 +221,22 @@ function renderOverlay() {
   const G = T.guides || {};
   if (!playing && (G.thirds || G.grid || G.safe || G.center || G.pegs)) {
     x.lineWidth = px; x.setLineDash([]);
-    if (G.grid) { x.strokeStyle = '#4342FF40'; const n = G.gridN || 8, st = P.w / n; x.beginPath(); for (let gx = st; gx < P.w - 1; gx += st) { x.moveTo(gx, 0); x.lineTo(gx, P.h); } for (let gy = st; gy < P.h - 1; gy += st) { x.moveTo(0, gy); x.lineTo(P.w, gy); } x.stroke(); }
+    if (G.grid) { x.strokeStyle = '#0a9e7840'; const n = G.gridN || 8, st = P.w / n; x.beginPath(); for (let gx = st; gx < P.w - 1; gx += st) { x.moveTo(gx, 0); x.lineTo(gx, P.h); } for (let gy = st; gy < P.h - 1; gy += st) { x.moveTo(0, gy); x.lineTo(P.w, gy); } x.stroke(); }
     if (G.thirds) { // regla de los tercios
-      x.strokeStyle = '#FF405Fcc'; x.lineWidth = 1.5 * px; x.beginPath();
+      x.strokeStyle = '#0a9e78cc'; x.lineWidth = 1.5 * px; x.beginPath();
       for (const k of [1, 2]) { x.moveTo(P.w * k / 3, 0); x.lineTo(P.w * k / 3, P.h); x.moveTo(0, P.h * k / 3); x.lineTo(P.w, P.h * k / 3); }
-      x.stroke(); x.fillStyle = '#FF405F';
+      x.stroke(); x.fillStyle = '#0a9e78';
       for (const a of [1, 2]) for (const b of [1, 2]) { x.beginPath(); x.arc(P.w * a / 3, P.h * b / 3, 5 * px, 0, 6.28); x.fill(); }
       x.lineWidth = px;
     }
-    if (G.safe) { x.strokeStyle = '#4342FFaa'; x.setLineDash([6 * px, 6 * px]); for (const k of [0.9, 0.8]) x.strokeRect(P.w * (1 - k) / 2, P.h * (1 - k) / 2, P.w * k, P.h * k); x.setLineDash([]); }
-    if (G.center) { x.strokeStyle = '#4342FFaa'; const cx = P.w / 2, cy = P.h / 2, r = Math.min(P.w, P.h) * 0.03; x.beginPath(); x.moveTo(cx - r * 2, cy); x.lineTo(cx + r * 2, cy); x.moveTo(cx, cy - r * 2); x.lineTo(cx, cy + r * 2); x.stroke(); x.beginPath(); x.arc(cx, cy, r, 0, 6.28); x.stroke(); }
-    if (G.pegs) { x.fillStyle = '#4342FF55'; const cx = P.w / 2, ph = P.h * 0.025, pw = P.w * 0.05; x.beginPath(); x.arc(cx, ph * 1.5, ph * 0.7, 0, 6.28); x.fill(); x.beginPath(); x.roundRect?.(cx - pw * 3, ph, pw, ph, ph / 2); x.roundRect?.(cx + pw * 2, ph, pw, ph, ph / 2); x.fill(); }
+    if (G.safe) { x.strokeStyle = '#0a9e78aa'; x.setLineDash([6 * px, 6 * px]); for (const k of [0.9, 0.8]) x.strokeRect(P.w * (1 - k) / 2, P.h * (1 - k) / 2, P.w * k, P.h * k); x.setLineDash([]); }
+    if (G.center) { x.strokeStyle = '#0a9e78aa'; const cx = P.w / 2, cy = P.h / 2, r = Math.min(P.w, P.h) * 0.03; x.beginPath(); x.moveTo(cx - r * 2, cy); x.lineTo(cx + r * 2, cy); x.moveTo(cx, cy - r * 2); x.lineTo(cx, cy + r * 2); x.stroke(); x.beginPath(); x.arc(cx, cy, r, 0, 6.28); x.stroke(); }
+    if (G.pegs) { x.fillStyle = '#0a9e7855'; const cx = P.w / 2, ph = P.h * 0.025, pw = P.w * 0.05; x.beginPath(); x.arc(cx, ph * 1.5, ph * 0.7, 0, 6.28); x.fill(); x.beginPath(); x.roundRect?.(cx - pw * 3, ph, pw, ph, ph / 2); x.roundRect?.(cx + pw * 2, ph, pw, ph, ph / 2); x.fill(); }
   }
   if (lasso && lasso.pts.length > 1) {
-    x.lineWidth = 1.5 * px; x.setLineDash([5 * px, 4 * px]); x.strokeStyle = '#4342FF';
+    x.lineWidth = 1.5 * px; x.setLineDash([5 * px, 4 * px]); x.strokeStyle = '#0a9e78';
     x.beginPath(); lasso.pts.forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y))); x.closePath(); x.stroke();
-    x.fillStyle = '#4342FF18'; x.fill(); x.setLineDash([]);
+    x.fillStyle = '#0a9e7818'; x.fill(); x.setLineDash([]);
   }
   if (float) {
     const F = float;
@@ -244,11 +245,11 @@ function renderOverlay() {
     x.restore();
     x.save(); x.translate(F.cx, F.cy); x.rotate(F.rot);
     const hw = Math.abs(F.w * F.sx) / 2, hh = Math.abs(F.h * F.sy) / 2;
-    x.strokeStyle = '#4342FF'; x.lineWidth = 1.5 * px; x.setLineDash([6 * px, 4 * px]); x.strokeRect(-hw, -hh, hw * 2, hh * 2); x.setLineDash([]);
+    x.strokeStyle = '#0a9e78'; x.lineWidth = 1.5 * px; x.setLineDash([6 * px, 4 * px]); x.strokeRect(-hw, -hh, hw * 2, hh * 2); x.setLineDash([]);
     x.beginPath(); x.moveTo(0, -hh); x.lineTo(0, -hh - 34 * px); x.stroke();
     const hs = 9 * px;
     for (const [u, v] of handlePts(hw, hh)) { x.fillStyle = '#fff'; x.beginPath(); x.rect(u - hs / 2 * 1.2, v - hs / 2 * 1.2, hs * 1.2, hs * 1.2); x.fill(); x.stroke(); }
-    x.fillStyle = '#FF405F'; x.beginPath(); x.arc(0, -hh - 34 * px, 8 * px, 0, 6.28); x.fill();
+    x.fillStyle = '#0a9e78'; x.beginPath(); x.arc(0, -hh - 34 * px, 8 * px, 0, 6.28); x.fill();
     x.restore();
   }
 }
@@ -818,9 +819,9 @@ function setupOnce() {
   ['pFirst', 'pPrev', 'pNext', 'pLoop', 'pCine', 'pHide'].forEach((id, i) => ($(id).innerHTML = ico(['first', 'prev', 'next', 'loop', 'screen', 'down'][i])));
   $('eName').addEventListener('change', (e) => { P.name = e.target.value.trim() || 'Animación'; dirty(); });
   $('eName').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
-  $('eHome').innerHTML = ico('home'); $('eHome').onclick = () => hooks.onHome?.();
+  $('eHome').innerHTML = logoSVG({ tile: false, mono: 'currentColor' }); $('eHome').onclick = () => hooks.onHome?.();
   $('eMenu').innerHTML = ico('menu'); $('eMenu').onclick = (e) => mainMenu(e.currentTarget);
-  $('eExport').innerHTML = ico('share') + '<span>Exportar</span>';
+  $('eExport').innerHTML = ico('share');
   $('eExport').onclick = () => { commitFloat(); stop(); openExport(api); };
   $('ePro').onclick = () => { S.pro = !S.pro; S.save(); applyLayout(); syncTools(); renderPanel(); setTimeout(fit, 60); };
 }
@@ -832,17 +833,18 @@ function mainMenu(a) {
   const G = [
     ['Proyecto', [['plus', 'Nuevo proyecto', () => hooks.onNew?.()], ['dup', 'Duplicar este', async () => { await saveNow(); await PR.duplicate(P.id, P.owner); toast('Copia creada en tus proyectos'); }], ['folder', 'Abrir archivo .protop', () => hooks.onOpenFile?.()], ['share', 'Guardar una copia .protop', () => openExport(api, 'project')]]],
     ['Traer', [['image', 'Fotos o dibujos', importImages], ['replace', 'Cambiar este dibujo por una imagen', replaceDrawing], ['video', 'Video para calcar', importVideo]]],
-    ['Ver', [['focus', 'Solo el lienzo', full], ['fit', 'Ajustar a la pantalla', fit], ['mirror', view.m < 0 ? 'Quitar el espejo' : 'Espejo', mirror], ['rotate', 'Enderezar el lienzo', () => rotateTo(0)], ['target', 'Guías', () => guidesPop(a)], ['paper', 'Papel', () => paperPop(a)]]],
+    ['Ver', [['focus', 'Solo el lienzo', full], ['fit', 'Ajustar a la pantalla', fit], ['mirror', view.m < 0 ? 'Quitar el espejo' : 'Espejo', mirror], ['rotate', 'Enderezar el lienzo', () => rotateTo(0)], ['target', 'Guías', () => guidesPop(a)], ['paper', 'Papel', () => paperPop(a)], ['swap', S.lefty ? 'Cambiar a modo diestro' : 'Cambiar a modo zurdo', () => { S.lefty = !S.lefty; S.save(); applyLayout(); setTimeout(fit, 40); toast(S.lefty ? 'Modo zurdo: herramientas a la derecha' : 'Modo diestro: herramientas a la izquierda'); }]]],
     ['Protop', [[dark ? 'sun' : 'moon', dark ? 'Tema claro' : 'Tema oscuro', () => hooks.onTheme?.()], ['gear', 'Ajustes', () => hooks.onSettings?.()], ['help', 'Ayuda', () => hooks.onHelp?.()], ['refresh', 'Buscar actualización', () => hooks.onUpdate?.()]]],
   ];
-  const run = []; const p = pop(a, G.map(([t, L]) => `<section><h3>${t}</h3>${L.map(([i, n, f]) => `<button data-r="${run.push(f) - 1}">${ico(i)}<span>${n}</span></button>`).join('')}</section>`).join(''), 'mainmenu');
+  const run = []; const p = pop(a, `<button class="mname" id="mmN"><b>${esc(P.name)}</b><small>${P.w} × ${P.h} · ${P.fps} fps · ${esc($('eMeta').textContent)}</small>${ico('text')}</button>` + G.map(([t, L]) => `<section><h3>${t}</h3>${L.map(([i, n, f]) => `<button data-r="${run.push(f) - 1}">${ico(i)}<span>${n}</span></button>`).join('')}</section>`).join(''), 'mainmenu');
+  p.querySelector('#mmN').onclick = () => { p.remove(); promptBox('Nombre de la animación', 'Nombre', P.name, (v) => { P.name = v; $('eName').value = v; dirty(); }); };
   p.onclick = (e) => { const b = e.target.closest('[data-r]'); if (!b) return; p.remove(); run[+b.dataset.r](); };
 }
 function buildToolbar() {
   const set = (id, i, t) => { $(id).innerHTML = ico(i) + (t ? `<span>${t}</span>` : ''); };
-  set('tUndo', 'undo'); set('tRedo', 'redo'); set('tZOut', 'minus'); set('tZIn', 'plus'); set('tRot', 'rotate'); set('tMirror', 'mirror', 'Espejo');
-  set('tOnion', 'onion', 'Papel cebolla'); set('tReg', 'target', 'Guías'); set('tPaper', 'paper', 'Papel'); set('tPen', 'pen', 'Solo lápiz'); set('tStraight', 'ruler', 'Rectas'); set('tShapes', 'shapes', 'Formas'); set('tFocus', 'focus', 'Solo el lienzo');
-  $('tFit').innerHTML = ico('fit') + '<span id="tZoomPct">100%</span>';
+  set('tUndo', 'undo'); set('tRedo', 'redo'); set('tZOut', 'minus'); set('tZIn', 'plus'); set('tRot', 'rotate'); set('tMirror', 'mirror');
+  set('tOnion', 'onion'); set('tReg', 'target'); set('tPaper', 'paper'); set('tPen', 'pen'); set('tStraight', 'ruler'); set('tShapes', 'shapes'); set('tFocus', 'focus');
+  $('tFit').innerHTML = '<span id="tZoomPct">100%</span>';
   $('tRotSel').innerHTML = Array.from({ length: 24 }, (_, i) => (i - 12) * 15).map((a) => `<option value="${a}">${a}°</option>`).join('');
   $('tFocus').onclick = toggleFocus;
   $('tUndo').onclick = undo; $('tRedo').onclick = redo;
@@ -857,18 +859,23 @@ function buildToolbar() {
   $('tPen').onclick = () => { S.penOnly = !S.penOnly; S.save(); syncTools(); toast(S.penOnly ? 'Solo el lápiz dibuja. Con los dedos mueves y haces zoom.' : 'Ahora también dibujas con el dedo.'); };
 }
 const TOOLS = [['brush', 'brush', 'Pincel', 'B'], ['eraser', 'eraser', 'Borrador', 'E'], ['fill', 'fill', 'Bote', 'G'], ['lassofill', 'zone', 'Pintar zona', 'K'], ['lasso', 'lasso', 'Lazo', 'L'], ['transform', 'transform', 'Mover', 'V'], ['text', 'text', 'Texto', 'T'], ['picker', 'picker', 'Gotero', 'I'], ['pan', 'hand', 'Mano', 'H'], ['zoom', 'zoom', 'Zoom', 'Z']];
-const EXTRA = ['text', 'picker', 'pan', 'zoom']; // sin Pro van dentro de «Más»
+const BREAK = ['lasso', 'pan']; // antes de estas va una línea que separa grupos
 const NEEDS_OPT = ['brush', 'eraser', 'fill', 'lassofill'];
 function toggleFocus() { const on = document.body.classList.toggle('focus'); $('cineX').classList.toggle('hide', !on); setTimeout(fit, 30); }
 // el bote y pintar zona trabajan en Color: si estás en otro paso, te llevan ahí
 function pickTool(t) { if ((t === 'fill' || t === 'lassofill') && isEt() && AL().kind !== 'color') setStage('color'); setTool(t); }
 function buildRail() {
-  $('rail').innerHTML = TOOLS.map(([id, i, n, k]) => `<button data-tool="${id}" class="${EXTRA.includes(id) ? 'xt' : ''}" title="${n} (${k})">${ico(i)}<span>${n}</span></button>`).join('') + `<button id="rMore" title="Texto, gotero, mano y zoom"></button>`;
+  $('rail').innerHTML = TOOLS.map(([id, i, n, k]) => (BREAK.includes(id) ? '<hr>' : '') + `<button data-tool="${id}" class="${NEEDS_OPT.includes(id) ? 'opt3' : ''}" title="${n} (${k})" aria-label="${n}">${ico(i)}</button>`).join('');
   $('rail').onclick = (e) => {
-    const b = e.target.closest('[data-tool]');
-    if (b) { const t = b.dataset.tool; if (t === T.tool && NEEDS_OPT.includes(t)) return toolOptions(b, t); return pickTool(t); }
-    if (e.target.closest('#rMore')) menu($('rMore'), EXTRA.map((id) => { const t = TOOLS.find((x) => x[0] === id); return { icon: t[1], label: t[2], hint: t[3], run: () => pickTool(id) }; }));
+    const b = e.target.closest('[data-tool]'); if (!b) return; const t = b.dataset.tool;
+    if (t === T.tool && NEEDS_OPT.includes(t)) return toolOptions(b, t); pickTool(t); nameTip(b, TOOLS.find((x) => x[0] === t)[2]);
   };
+}
+// los botones solo llevan ícono: al elegir uno, su nombre sale un momento al lado
+let tipT = 0;
+function nameTip(b, n) {
+  document.querySelector('.ntip')?.remove(); const t = document.createElement('div'); t.className = 'ntip'; t.textContent = n; document.body.append(t); const r = b.getBoundingClientRect(), left = r.left < innerWidth / 2;
+  t.style.top = r.top + r.height / 2 + 'px'; t.style.left = (left ? r.right + 12 : r.left - 12 - t.offsetWidth) + 'px'; clearTimeout(tipT); tipT = setTimeout(() => t.remove(), 1000);
 }
 export function setTool(t) {
   if (t !== 'transform' && t !== 'lasso' && t !== 'text') commitFloat();
@@ -889,8 +896,6 @@ export function syncTools() {
   const z = $('tZoomPct'); if (z) z.textContent = Math.round(view.s * 100) + '%';
   paintBars();
   const rc = $('rColor')?.querySelector('i'); if (rc) rc.style.background = brush().color && T.tool === 'brush' ? brush().color : T.color;
-  const m = TOOLS.find((t) => t[0] === T.tool), xt = EXTRA.includes(T.tool);
-  if ($('rMore')) { $('rMore').innerHTML = ico(xt ? m[1] : 'more') + `<span>${xt ? m[2] : 'Más'}</span>`; $('rMore').classList.toggle('on', xt); }
   $('pExpand').textContent = T.big ? 'Panel normal' : 'Panel más alto';
   paintOpt();
 }
@@ -899,8 +904,9 @@ let optKey = '';
 function paintOpt() {
   const b = $('pcOpt'); if (!b) return; const has = NEEDS_OPT.includes(T.tool); b.disabled = !has;
   const col = previewColor(), key = [T.tool, T.brush, brush().name, brush().v, col].join('|'); if (key === optKey) return; optKey = key;
-  if (T.tool === 'brush') { b.innerHTML = `<canvas width="120" height="44"></canvas><span>${esc(brush().name)}</span>`; brushPreview(b.querySelector('canvas'), brush(), col); b.title = 'Elegir pincel'; }
-  else { b.innerHTML = ico('sliders') + `<span>Opciones</span>`; b.title = 'Opciones de la herramienta'; }
+  if (T.tool === 'brush') { b.innerHTML = '<canvas width="76" height="60"></canvas>'; brushPreview(b.querySelector('canvas'), brush(), col); b.title = `Pincel: ${brush().name}. Toca para cambiarlo`; }
+  else { b.innerHTML = ico('sliders'); b.title = 'Opciones de la herramienta'; }
+  b.setAttribute('aria-label', b.title);
 }
 
 /* ---------- tamaño y opacidad: barras verticales, se suben y se bajan ---------- */
@@ -912,14 +918,14 @@ const BAR = {
 };
 function buildBars() {
   const el = $('pcb'); if (el.dataset.ok) return; el.dataset.ok = 1;
-  el.innerHTML = '<button class="rcol" id="rColor" title="Color: toca para elegir, o arrástralo a una zona para pintarla"><i></i><span>Color</span></button><button id="pcOpt"></button>' + [['s', 'Tamaño'], ['o', 'Opacidad']].map(([k, n]) => `<div class="pcw" data-k="${k}"><div class="pct" role="slider" tabindex="0" aria-orientation="vertical" aria-label="${n}" aria-valuemin="0" aria-valuemax="100"><i></i></div><small>${n}</small><b></b></div>`).join('') + '<div class="pcv hide" id="pcv"><span><i></i></span><b></b></div>';
+  el.innerHTML = '<button class="rcol" id="rColor" title="Color: toca para elegir, o arrástralo a una zona para pintarla" aria-label="Color"><i></i></button><button id="pcOpt"></button>' + [['s', 'Tamaño'], ['o', 'Opacidad']].map(([k, n]) => `<div class="pcw" data-k="${k}"><div class="pct" role="slider" tabindex="0" aria-orientation="vertical" aria-label="${n}" aria-valuemin="0" aria-valuemax="100"><i></i></div><small>${n}</small><b></b></div>`).join('') + '<div class="pcv hide" id="pcv"><span><i></i></span><b></b></div>';
   $('rColor').onclick = (e) => colorPop(e.currentTarget); dragColor($('rColor'));
   $('pcOpt').onclick = (e) => toolOptions(e.currentTarget, T.tool);
   el.querySelectorAll('.pcw').forEach((w) => {
     const k = w.dataset.k, B = BAR[k], tr = w.querySelector('.pct'); let d = null;
     tr.onpointerdown = (e) => {
       e.preventDefault(); e.stopPropagation(); if (B.off()) return; tr.setPointerCapture(e.pointerId);
-      const r = tr.getBoundingClientRect(), hh = 30, H = r.height - hh; const at = r.bottom - hh / 2 - B.get() * H;
+      const r = tr.getBoundingClientRect(), hh = 24, H = r.height - hh; const at = r.bottom - hh / 2 - B.get() * H;
       if (Math.abs(e.clientY - at) > 24) B.set(clamp((r.bottom - hh / 2 - e.clientY) / H, 0, 1)); // tocar la barra lleva la perilla ahí
       d = { y: e.clientY, x: e.clientX, t: B.get(), H }; tip(k);
     };
@@ -930,7 +936,7 @@ function buildBars() {
   function tip(k) { // vista previa del tamaño real en pantalla
     const v = $('pcv'); v.classList.remove('hide'); const dot = v.querySelector('i'); const s = clamp(sizeOf() * view.s * (T.tool === 'eraser' ? 1.5 : 1), 1.5, 130);
     dot.style.width = dot.style.height = s + 'px'; dot.style.background = T.tool === 'eraser' ? 'transparent' : brush().color || T.color; dot.style.opacity = T.tool === 'eraser' ? 1 : BAR.o.get(); dot.style.outline = T.tool === 'eraser' ? '2px solid #15162c' : '';
-    v.querySelector('b').textContent = k === 's' ? sizeOf() + ' px' : Math.round(BAR.o.get() * 100) + '%';
+    v.querySelector('b').textContent = k === 's' ? 'Tamaño ' + sizeOf() + ' px' : 'Opacidad ' + Math.round(BAR.o.get() * 100) + '%';
     v.style.top = Math.max(0, el.querySelector(`[data-k=${k}]`).offsetTop) + 'px';
   }
 }
@@ -986,7 +992,7 @@ async function onBrushFiles(files) {
   for (const f of files) { try { const r = await importBrushFile(f); if (r.image) { if (files.length === 1) return newBrush({ name: r.name.slice(0, 28), image: r.image }); saveBrushes([last = { size: 24, op: 100, space: 12, flow: 100, flat: 100, id: 'c_' + Math.random().toString(36).slice(2, 12), name: r.name.slice(0, 28), tip: r.image.toDataURL('image/png') }]); n++; } else { saveBrushes(r.list); n += r.list.length; last = r.list[0]; } } catch (e) { console.warn(e); toast(e.message || 'No se pudo importar', 5000); if (files.length === 1) return; } }
   if (n) { useBrush(last.id); toast(n === 1 ? 'Pincel importado' : `${n} pinceles importados. Están en «Mis pinceles».`, 3500); }
 }
-const PALETTE = ['#2b2a28', '#000000', '#5f6166', '#9ca0a6', '#ffffff', '#3b7ae6', '#4342FF', '#e0483e', '#FF405F', '#f08a24', '#f2c12e', '#3fae5b', '#16a6a0', '#8a4fd1', '#e86aa8', '#7a4a2a', '#d9b48f', '#1b2a4a'];
+const PALETTE = ['#054948', '#20FE83', '#2b2a28', '#000000', '#5f6166', '#9ca0a6', '#ffffff', '#3b7ae6', '#4342FF', '#e0483e', '#FF405F', '#f08a24', '#f2c12e', '#3fae5b', '#16a6a0', '#8a4fd1', '#e86aa8', '#7a4a2a', '#d9b48f', '#1b2a4a'];
 function colorPop(a) {
   const p = pop(a, `<h3>Color</h3><div class="sws">${PALETTE.map((c) => `<button data-c="${c}" style="background:${c}" class="${c === T.color ? 'on' : ''}" title="${c}"></button>`).join('')}</div>
     <h3 style="margin-top:14px">Recientes</h3><div class="sws">${T.recent.map((c) => `<button data-c="${esc(c)}" style="background:${esc(c)}"></button>`).join('')}</div>
@@ -1012,7 +1018,7 @@ function onionPop(a) {
   const O = T.onion;
   const col = (side, k) => { const on = O[side + 'On'][k - 1]; const v = O[side][k - 1]; return `<div class="os ${side === 'prev' ? 'prev' : 'nextc'}"><input type="range" min="2" max="80" value="${v}" data-s="${side}" data-k="${k}" aria-label="${side === 'prev' ? 'Anterior' : 'Siguiente'} ${k}"><button class="${on ? 'on' : ''}" data-t="${side}" data-k="${k}">${side === 'prev' ? '−' : '+'}${k}</button></div>`; };
   const p = pop(a, `<h3>Papel cebolla <button class="sm ${O.on ? 'on' : ''}" id="onOn">${O.on ? 'Encendido' : 'Apagado'}</button></h3>
-    <p class="mute small" style="margin:0 0 10px">Toca un número para mostrar ese dibujo. Sube la barra para verlo más fuerte. Rojo = antes, azul = después.</p>
+    <p class="mute small" style="margin:0 0 10px">Toca un número para mostrar ese dibujo. Sube la barra para verlo más fuerte. Rojo = antes, verde = después.</p>
     <div class="onion-grid">${[5, 4, 3, 2, 1].map((k) => col('prev', k)).join('')}<div class="os"><b style="color:var(--ink)">0</b><small>actual</small></div>${[1, 2, 3, 4, 5].map((k) => col('next', k)).join('')}</div>
     <label class="chk" style="margin-top:12px"><input type="checkbox" id="onLk" ${O.linked ? 'checked' : ''}> Mover los dos lados igual</label>`);
   p.querySelector('#onOn').onclick = (e) => { O.on = !O.on; saveT(); syncTools(); renderOnion(); e.target.textContent = O.on ? 'Encendido' : 'Apagado'; e.target.classList.toggle('on', O.on); };
@@ -1149,15 +1155,15 @@ function setHold(cel, h) {
 
 /* ============ pestañas Boceto · Línea · Color ============ */
 const STAGE_BRUSH = { boceto: ['blue', 'pencil', 'pencil2B', 'red', 'charcoal', 'soft', 'nib', 'tech'], linea: ['nib', 'tech', 'ink', 'fine', 'hard'], color: ['marker', 'soft', 'ink', 'nib', 'tech', 'charcoal', 'hard'] };
-const STAGES = [['boceto', 'Boceto', '#2468d6', 'pencil'], ['linea', 'Vector', '#7440e8', 'node'], ['color', 'Color', '#d9284a', 'drop']];
+const STAGES = [['boceto', 'Boceto', '', 'pencil'], ['linea', 'Vector', '', 'node'], ['color', 'Color', '', 'drop']];
 function renderStageBar() {
   const bar = $('stageBar'); if (!bar) return; bar.classList.toggle('hide', !isEt());
   if (!isEt()) { bar.innerHTML = ''; delete bar.dataset.key; delete document.body.dataset.stage; return; }
   const k = AL().kind, show = T.sketchShow !== false; document.body.dataset.stage = k;
   const key = k + '|' + show; if (bar.dataset.key === key) return; bar.dataset.key = key;
   const at = STAGES.findIndex((q) => q[0] === k), was = bar.querySelector('.steps');
-  if (was) { was.style.setProperty('--at', at); was.style.setProperty('--c', STAGES[at][2]); was.querySelectorAll('.st').forEach((b, i) => { b.classList.toggle('on', i === at); b.setAttribute('aria-selected', i === at); }); while (was.nextSibling) was.nextSibling.remove(); }
-  else bar.innerHTML = `<div class="steps" role="tablist" style="--at:${at};--c:${STAGES[at][2]}"><i class="glide"></i>${STAGES.map(([id, n, c, ic], i) => `<button role="tab" aria-selected="${id === k}" class="st ${id === k ? 'on' : ''}" data-st="${id}">${ico(ic)}<span>${n}</span></button>`).join('')}</div>`;
+  if (was) { was.style.setProperty('--at', at); was.querySelectorAll('.st').forEach((b, i) => { b.classList.toggle('on', i === at); b.setAttribute('aria-selected', i === at); }); while (was.nextSibling) was.nextSibling.remove(); }
+  else bar.innerHTML = `<div class="steps" role="tablist" style="--at:${at}"><i class="glide"></i>${STAGES.map(([id, n, c, ic], i) => `<button role="tab" aria-selected="${id === k}" class="st ${id === k ? 'on' : ''}" data-st="${id}">${ico(ic)}<span>${n}</span></button>`).join('')}</div>`;
   bar.insertAdjacentHTML('beforeend', (k === 'boceto' ? '' : `<button class="ib ${show ? 'on' : ''}" id="sbEye" title="El boceto que se ve debajo" aria-label="Boceto debajo">${ico(show ? 'eye' : 'eyeoff')}</button>`)
     + (k === 'linea' ? `<button class="tb go" id="sbVec" title="Convierte el boceto en líneas limpias">${ico('pen')}<span>Pasar a vector</span></button>` : k === 'color' ? `<button class="tb go" id="sbAll" title="Lleva estos colores a los otros dibujos">${ico('fill')}<span>Pintar los demás</span></button>` : ''));
   bar.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => setStage(b.dataset.st)));
@@ -1296,18 +1302,18 @@ function markPanel(seen) {
   document.querySelectorAll('.xs tr[data-f]').forEach((r) => r.classList.toggle('cur', +r.dataset.f === P.frame));
 }
 // el ancho del dibujo cuenta su tiempo: cada fotograma más lo alarga
-const FW = 24, CW0 = 98;
-const cardW = (h) => CW0 + (Math.min(h, 12) - 1) * FW + Math.max(0, h - 12) * 8;
-const holdText = (h) => (h === 1 ? '1 fot.' : cardW(h) > 170 ? frames(h) : h + ' fot.');
-function keepSeen(el) { const s = el.parentElement, add = 108; if (el.offsetLeft < s.scrollLeft) s.scrollLeft = el.offsetLeft - 8; else if (el.offsetLeft + el.offsetWidth > s.scrollLeft + s.clientWidth - add) s.scrollLeft = el.offsetLeft + el.offsetWidth - s.clientWidth + add; }
+const FW = 16, CW0 = 68;
+const cardW = (h) => CW0 + (Math.min(h, 12) - 1) * FW + Math.max(0, h - 12) * 5;
+const holdText = (h) => (h === 1 ? '1 fot.' : cardW(h) > 120 ? frames(h) : h + ' fot.');
+function keepSeen(el) { const s = el.parentElement, add = 62; if (el.offsetLeft < s.scrollLeft) s.scrollLeft = el.offsetLeft - 8; else if (el.offsetLeft + el.offsetWidth > s.scrollLeft + s.clientWidth - add) s.scrollLeft = el.offsetLeft + el.offsetWidth - s.clientWidth + add; }
 function paintHold(el, h) { el.style.width = cardW(h) + 'px'; el.style.setProperty('--n', h); el.querySelector('.hold b').textContent = holdText(h); }
 function renderCards(body) {
   const L = AL(); const c = cur();
   const sc = body.querySelector('.cards')?.scrollLeft || 0;
   body.innerHTML = `<div class="cards" id="cards">${L.cels.map((cel, i) => `<div class="card ${c && c.i === i ? 'cur' : ''} ${sel.has(cel) ? 'sel' : ''}" data-i="${i}" style="width:${cardW(cel.hold)}px;--n:${cel.hold};--k:${c && c.i === i ? P.frame - c.start : 0}">
-      <div class="cth"><span data-th="${i}"></span><span class="num" ${cel.label ? `style="background:${cel.label};color:#fff"` : ''}>${i + 1}</span><button class="cmore" title="Opciones de este dibujo" aria-label="Opciones del dibujo ${i + 1}">${ico('more')}</button></div>
-      <div class="tk"><i></i></div><div class="hold"><button data-h="-1" title="Menos tiempo" aria-label="Menos tiempo">${ico('minus')}</button><b title="Escribir cuántos fotogramas dura">${holdText(cel.hold)}</b><button data-h="1" title="Más tiempo" aria-label="Más tiempo">${ico('plus')}</button></div><i class="grip" title="Arrastra para darle más o menos tiempo"></i></div>`).join('')}
-    <button class="addcard" id="cdAdd" title="Agregar un dibujo en blanco">${ico('plus')}<span>Dibujo</span></button></div>`;
+      <div class="cth"><span data-th="${i}"></span><span class="num" ${cel.label ? `style="background:${cel.label};color:#fff"` : ''}>${i + 1}</span></div>
+      <div class="tk"><i></i></div><div class="hold"><b title="Escribir cuántos fotogramas dura">${holdText(cel.hold)}</b></div><i class="grip" title="Arrastra para darle más o menos tiempo"></i></div>`).join('')}
+    <button class="addcard" id="cdAdd" title="Agregar un dibujo en blanco" aria-label="Agregar un dibujo">${ico('plus')}</button></div>`;
   body.querySelectorAll('[data-th]').forEach((s) => { const i = +s.dataset.th; const cel = L.cels[i]; const t = thumbFor(i, cel); if (P.paper !== 'transparent') t.style.background = P.paper; s.replaceWith(t); });
   const cards = $('cards'); cards.scrollLeft = sc;
   const cur2 = cards.querySelector('.card.cur'); if (cur2) keepSeen(cur2);
@@ -1328,8 +1334,8 @@ function renderCards(body) {
 const tcache = new WeakMap();
 function thumbFor(i, cel) {
   const et = isEt(), key = et ? P.layers.map((L) => { const c = L.cels[i]; return c ? c.id + (c.v || '') + L.visible + L.opacity : '-'; }).join('|') + P.al : cel.id + (cel.v || '');
-  let e = tcache.get(cel); if (e && e.key === key && e.t.height === Math.round(160 * P.h / P.w)) { if (et) e.t.dataset.idx = i; return e.t; }
-  const t = mk(160, Math.round(160 * P.h / P.w)); if (et) { t.dataset.idx = i; compositeIdx(t.getContext('2d'), i, t.width, t.height); } else { t.dataset.cel = cel.id; t.getContext('2d').drawImage(cel.c, 0, 0, t.width, t.height); }
+  let e = tcache.get(cel); if (e && e.key === key && e.t.height === Math.round(128 * P.h / P.w)) { if (et) e.t.dataset.idx = i; return e.t; }
+  const t = mk(128, Math.round(128 * P.h / P.w)); if (et) { t.dataset.idx = i; compositeIdx(t.getContext('2d'), i, t.width, t.height); } else { t.dataset.cel = cel.id; t.getContext('2d').drawImage(cel.c, 0, 0, t.width, t.height); }
   tcache.set(cel, { key, t }); return t;
 }
 // arrastrar el borde derecho: más o menos tiempo
@@ -1349,7 +1355,7 @@ function holdMenu(cards) {
   const open = (i) => { heldT = true; navigator.vibrate?.(15); cardMenu(i); };
   const quit = () => { clearTimeout(t); cancelAnimationFrame(h?.raf); cards.classList.remove('sorting'); cards.querySelectorAll('.card').forEach((c) => { c.style.transform = ''; c.classList.remove('lift'); }); h = null; };
   const place = () => { // las demás tarjetas se corren para mostrar dónde va a caer
-    const cx = h.x + cards.scrollLeft, GAP = 6; let at = 0; const rest = h.list.filter((c) => !h.grp.has(c.i)), grp = h.list.filter((c) => h.grp.has(c.i));
+    const cx = h.x + cards.scrollLeft, GAP = 5; let at = 0; const rest = h.list.filter((c) => !h.grp.has(c.i)), grp = h.list.filter((c) => h.grp.has(c.i));
     rest.forEach((c) => { if (c.mid < cx) at++; }); h.at = at; let x = h.list[0].left; const gw = grp.reduce((s, c) => s + c.w + GAP, 0);
     rest.forEach((c, k) => { if (k === at) x += gw; c.el.style.transform = `translateX(${x - c.left}px)`; x += c.w + GAP; });
     let gx = h.list[h.i].left - grp.filter((c) => c.i < h.i).reduce((s, c) => s + c.w + GAP, 0) + cx - h.x0; grp.forEach((c) => { c.el.style.transform = `translateX(${gx - c.left}px) translateY(-4px)`; gx += c.w + GAP; });

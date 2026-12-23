@@ -3,5 +3,5 @@
 .plogo{display:block;overflow:visible}
 .plogo .pl-bg,.plogo .pl-sq,.plogo .pl-ball,.plogo .pl-ring{transform-box:fill-box;transform-origin:center}
 .plogo .pl-ring{opacity:0}
-.splash{position:fixed;inset:0;z-index:400;background:#fbfaf6;overflow:hidden}
+.splash{position:fixed;inset:0;z-index:400;background:#161616;overflow:hidden}
 .sp-c{position:absolute;inset:0;width:100%;height:100%;display:block}

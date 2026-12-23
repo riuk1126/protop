@@ -37,7 +37,7 @@ async function boot() {
   setInterval(() => { if (user) verifyAccount(); }, 6 * 60 * 60 * 1000);
 }
 
-// Rebote de una pelota en papel cebolla: rojo lo de antes, azul lo de después
+// Rebote de una pelota en papel cebolla: rojo lo de antes, verde lo de después
 function bounceArt() {
   const pts = [[70, 250, 0], [130, 150, 0], [205, 92, 0], [285, 96, 0], [355, 165, 0], [405, 268, 0], [440, 372, 1], [490, 262, 0], [560, 190, 0], [640, 176, 0], [715, 232, 0], [770, 372, 1]], n = pts.length;
   const ball = ([x, y, sq], cls, st) => `<ellipse class="${cls}" style="${st}" cx="${x}" cy="${y}" rx="${sq ? 45 : 34}" ry="${sq ? 24 : 34}"/>`;
@@ -47,7 +47,7 @@ function bounceArt() {
 
 /* ============ inicio de sesión (cuenta RAIKI, la misma de ArkiPro) ============ */
 function showLogin(msg) {
-  show('login'); $('lgLogo').innerHTML = logoSVG(); $('lgArt').innerHTML = bounceArt();
+  show('login'); $('lgLogo').innerHTML = logoSVG({ tile: false }); $('lgArt').innerHTML = bounceArt();
   const recent = auth.accounts().slice(0, 3);
   $('lgRecent').innerHTML = recent.map((a) => `<button type="button" data-e="${esc(a.email)}"><b>${esc((a.name || a.email)[0].toUpperCase())}</b>${esc(a.email)}</button>`).join('');
   $('lgRecent').onclick = (e) => { const b = e.target.closest('[data-e]'); if (b) { $('lgEmail').value = b.dataset.e; $('lgPass').focus(); } };
@@ -251,20 +251,21 @@ function settings() {
     <label class="fld">Tiempo quieto para la forma perfecta<select id="stH"><option value="300">Rápido (0,3 s)</option><option value="450">Normal (0,45 s)</option><option value="700">Lento (0,7 s)</option></select></label>
     ${sw('stPen', 'Solo el lápiz dibuja', 'Los dedos mueven y hacen zoom')}${sw('stPalm', 'Palma automática', 'Al usar el lápiz, el dedo solo mueve el lienzo')}${sw('stMouse', 'Presión con el mouse', 'Según la velocidad del trazo')}</section>
     <section><h3>Gestos</h3>${sw('stRot', 'Girar el lienzo con dos dedos')}${sw('stTap', 'Deshacer con un toque', 'Dos dedos deshacen, tres rehacen')}
-    <h3>Pantalla</h3>${sw('stPro', 'Herramientas Pro', 'Línea de tiempo, X-Sheet, zoom, giro y más')}${sw('stDark', 'Tema oscuro')}${sw('stLefty', 'Soy zurdo', 'Herramientas a la derecha')}</section>
+    <h3>Pantalla</h3>${sw('stPro', 'Herramientas Pro', 'Línea de tiempo, X-Sheet, zoom, giro y más')}${sw('stDark', 'Tema oscuro')}<div class="hand" role="group" aria-label="Mano con la que dibujas"><button data-hand="0">${ico('brush')}Diestro</button><button data-hand="1">${ico('brush', 'fx')}Zurdo</button></div></section>
     <section><h3>Cuenta RAIKI</h3><p>${esc(user?.name || '')}<br>${esc(user?.email || '')}</p>
     <div class="col"><button id="stName">${ico('user')}Cambiar nombre</button><button id="stPass">${ico('lock')}Cambiar contraseña</button><button id="stOut">${ico('logout')}Cerrar sesión</button></div></section>
     <section><h3>Actualizaciones</h3><p>Versión ${VERSION} · ${plat.where === 'desktop' ? 'Computadora' : plat.where === 'android' ? 'Tablet Android' : 'Navegador'}</p>
     ${sw('stAuto', 'Buscar actualizaciones solo')}<div class="col"><button id="stUpd">${ico('refresh')}Buscar ahora</button></div></section></div>
     <div class="mbtns"><button class="primary" data-close>Listo</button></div>`, { wide: true });
   $('stC').value = String(S.curve); $('stPen').checked = S.penOnly; $('stMouse').checked = S.mouseSpeed; $('stRot').checked = S.twoFingerRotate; $('stTap').checked = S.twoTapUndo;
-  $('stH').value = String(S.shapeHold); $('stPro').checked = S.pro; $('stPalm').checked = S.autoPalm; $('stDark').checked = S.theme === 'dark'; $('stLefty').checked = S.lefty; $('stAuto').checked = S.autoUpdate;
+  $('stH').value = String(S.shapeHold); $('stPro').checked = S.pro; $('stPalm').checked = S.autoPalm; $('stDark').checked = S.theme === 'dark'; $('stAuto').checked = S.autoUpdate;
   const bind = (id, fn) => ($(id).onchange = (e) => { fn(e.target); S.save(); syncTools?.(); });
   bind('stC', (t) => (S.curve = +t.value)); bind('stPen', (t) => (S.penOnly = t.checked)); bind('stMouse', (t) => (S.mouseSpeed = t.checked));
   bind('stRot', (t) => (S.twoFingerRotate = t.checked)); bind('stTap', (t) => (S.twoTapUndo = t.checked)); bind('stH', (t) => (S.shapeHold = +t.value));
   bind('stDark', (t) => { S.theme = t.checked ? 'dark' : 'light'; applyTheme(); }); bind('stAuto', (t) => (S.autoUpdate = t.checked));
   bind('stPro', (t) => { S.pro = t.checked; applyLayout(); renderPanel(); setTimeout(fit, 60); }); bind('stPalm', (t) => (S.autoPalm = t.checked));
-  bind('stLefty', (t) => { S.lefty = t.checked; applyLayout(); setTimeout(fit, 60); });
+  const hand = () => document.querySelectorAll('[data-hand]').forEach((b) => { const on = !!+b.dataset.hand === !!S.lefty; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); hand();
+  document.querySelectorAll('[data-hand]').forEach((b) => (b.onclick = () => { S.lefty = !!+b.dataset.hand; S.save(); applyLayout(); hand(); setTimeout(fit, 60); }));
   $('stName').onclick = () => promptBox('Tu nombre', 'Nombre', user.name, (v) => { auth.rename(user.email, v); user.name = v; toast('Nombre cambiado'); });
   $('stPass').onclick = () => {
     const m = modal(`<h2>Cambiar contraseña</h2><p>Cambia la contraseña de tu cuenta RAIKI: también cambia para ArkiPro y Kivo.</p><label class="fld">Contraseña nueva (mínimo ${auth.MIN_CLAVE} caracteres)<input id="cpN" type="password" autocomplete="new-password"></label><label class="fld">Repítela<input id="cpN2" type="password" autocomplete="new-password"></label><p class="err" id="cpE"></p><div class="mbtns"><button data-close>Cancelar</button><button class="primary" id="cpOk">Cambiar</button></div>`);
@@ -282,7 +283,7 @@ const HELP = [
   ['Tres pasos: Boceto, Vector y Color', `<p>Cada dibujo tiene tres pasos que van siempre juntos. Bocetea en <b>Boceto</b>; en <b>Vector</b> toca <b>Pasar a vector</b> para limpiar el boceto o repásalo con tinta; en <b>Color</b> usa el <b>Bote</b> o <b>Pintar zona</b> para colorear sin tapar la línea. El boceto se ve suave debajo y con el ojo lo ocultas o cambias su intensidad.</p>`],
   ['Tamaño y opacidad', `<p>Sube o baja las barras del costado. Sin soltar, aleja el dedo hacia un lado para ajustar más fino.</p>`],
   ['Color rápido', `<p>Arrastra el círculo de color y suéltalo dentro de una zona para pintarla. En el paso Color, <b>Pintar los demás</b> lleva esos colores a los otros dibujos.</p>`],
-  ['Tus pinceles', `<p>Toca el pincel que se ve sobre la barra de tamaño para abrir la lista. La estrella lo pone en Favoritos, arriba de la lista; <b>Crear pincel</b> e <b>Importar</b> agregan los tuyos (.brush y .brushset de Procreate, .abr de Photoshop o una imagen). Se sincronizan con tu cuenta.</p>`],
+  ['Tus pinceles', `<p>Toca el pincel que está debajo del color para abrir la lista. La estrella lo pone en Favoritos, arriba de la lista; <b>Crear pincel</b> e <b>Importar</b> agregan los tuyos (.brush y .brushset de Procreate, .abr de Photoshop o una imagen). Se sincronizan con tu cuenta.</p>`],
   ['Los dibujos de abajo', `<p>El ancho de cada dibujo es su tiempo: arrastra su borde derecho para alargarlo o acortarlo. Toca el dibujo elegido (o mantenlo presionado) para duplicar, mover, copiar o borrar. Mantén y mueve para cambiar el orden; con el mouse, solo arrástralo.</p>`],
   ['Pro', `<p>El botón <b>Pro</b> muestra la línea de tiempo, la X-Sheet, el zoom, el giro, las rectas, las guías y la reproducción por partes. Tócalo otra vez para ocultarlos.</p>`],
   ['Atajos de teclado', `<div class="kbd"><kbd>B · E · G · K · L · T</kbd><span>Pincel, borrador, bote, pintar zona, lazo, texto</span><kbd>V · H · Z · I</kbd><span>Transformar, mover vista, zoom, gotero</span>
@@ -291,7 +292,7 @@ const HELP = [
     <kbd>O</kbd><span>Papel cebolla</span><kbd>Shift</kbd><span>Mientras dibujas: línea recta</span><kbd>[ ]</kbd><span>Tamaño del pincel</span>
     <kbd>R · M · 0</kbd><span>Girar, espejo, ajustar a pantalla</span><kbd>F</kbd><span>Solo el lienzo</span>
     <kbd>Ctrl+Z / Ctrl+Y</kbd><span>Deshacer / rehacer</span><kbd>Ctrl+C / Ctrl+V</kbd><span>Copiar / pegar dibujos o recortes</span><kbd>Ctrl+D</kbd><span>Duplicar dibujo</span><kbd>Ctrl+S</kbd><span>Guardar</span><kbd>Ctrl+E</kbd><span>Exportar</span></div>`],
-  ['Cómo funciona el tiempo', `<p>Cada dibujo dura uno o más fotogramas: usa − y + debajo del dibujo o arrastra su borde. Las marcas de abajo son sus fotogramas y la roja es donde estás. A 24 fps, un dibujo que dura 2 fotogramas es animación «en dos».</p>`],
+  ['Cómo funciona el tiempo', `<p>Cada dibujo dura uno o más fotogramas: arrastra su borde derecho, o tócalo y usa − y +. Las marcas de abajo son sus fotogramas y la verde es donde estás. A 24 fps, un dibujo que dura 2 fotogramas es animación «en dos».</p>`],
 ];
 function help() { modal(`<h2>Ayuda</h2><div class="lhelp">${HELP.map(([t, h], i) => `<details ${i ? '' : 'open'}><summary>${t}${ico('down')}</summary><div>${h}</div></details>`).join('')}</div><div class="mbtns"><button class="primary" data-close>Entendido</button></div>`, { wide: true }); }
 

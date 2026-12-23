@@ -2,7 +2,7 @@
 import { esc, ico, modal, closeModal } from './ui.js';
 import * as PR from './project.js';
 
-const W = 960, H = 540, PENCIL = '#2f6fe0';
+const W = 960, H = 540, PENCIL = '#4a4a4a';
 const line = (x, w = 5) => { x.strokeStyle = PENCIL; x.fillStyle = PENCIL; x.lineWidth = w; x.lineCap = x.lineJoin = 'round'; };
 const seg = (x, ...p) => { x.beginPath(); for (let i = 0; i < p.length; i += 2) i ? x.lineTo(p[i], p[i + 1]) : x.moveTo(p[i], p[i + 1]); x.stroke(); };
 const oval = (x, cx, cy, a, b, rot = 0) => { x.beginPath(); x.ellipse(cx, cy, a, b, rot, 0, 7); x.stroke(); };

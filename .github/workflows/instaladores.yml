@@ -68,7 +68,7 @@ jobs:
           sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
           for f in $(find android/app/src/main/res -name 'splash.png'); do
             W=$(identify -format '%w' "$f" || echo 0); H=$(identify -format '%h' "$f" || echo 0); [ "$W" = 0 ] && continue; M=$(( W<H ? W : H )); L=$(( M*34/100 ))
-            convert -size ${W}x${H} xc:'#0b0c1d' \( splash-logo.png -resize ${L}x${L} \) -gravity center -composite "$f" || echo "splash sin cambiar: $f"
+            convert -size ${W}x${H} xc:'#161616' \( splash-logo.png -resize ${L}x${L} \) -gravity center -composite "$f" || echo "splash sin cambiar: $f"
           done
           V=$(node -p "require('../package.json').version")
           CODE=$(node -p "const [a,b,c]=require('../package.json').version.split('.').map(Number);a*10000+b*100+c")

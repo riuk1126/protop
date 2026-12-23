@@ -40,7 +40,7 @@ function createSplash() {
 }
 function createMain() {
   const wa = screen.getPrimaryDisplay().workAreaSize;
-  win = new BrowserWindow({ width: Math.min(1500, wa.width), height: Math.min(940, wa.height), minWidth: 900, minHeight: 600, show: false, icon: ICON, backgroundColor: '#0b0c1d', title: 'Protop', autoHideMenuBar: true,
+  win = new BrowserWindow({ width: Math.min(1500, wa.width), height: Math.min(940, wa.height), minWidth: 900, minHeight: 600, show: false, icon: ICON, backgroundColor: '#161616', title: 'Protop', autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, spellcheck: false, backgroundThrottling: false } });
   win.loadURL('protop://app/index.html');
   const t0 = Date.now();
