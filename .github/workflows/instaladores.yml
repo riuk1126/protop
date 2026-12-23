@@ -83,22 +83,21 @@ jobs:
           KS: ${{ secrets.ANDROID_KEYSTORE }}
         run: |
           # la firma del APK vive en el secreto ANDROID_KEYSTORE (contraseña:archivo en base64), nunca en el repositorio
-          if [ -n "$KS" ]; then
-            KP="${KS%%:*}"; printf '%s' "${KS#*:}" | base64 -d > "$RUNNER_TEMP/protop.jks"
-          else
-            # sin el secreto: firma provisional creada en esta compilación (no se guarda en ningún lado)
-            echo "::warning::Sin el secreto ANDROID_KEYSTORE: el APK sale con firma provisional"
-            KP=$(openssl rand -hex 16)
-            keytool -genkeypair -keystore "$RUNNER_TEMP/protop.jks" -alias protop -keyalg RSA -keysize 2048 -validity 10000 -storepass "$KP" -keypass "$KP" -dname "CN=Protop, O=Arquizo, C=PE" >/dev/null 2>&1
-          fi
           BT=$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
           $BT/zipalign -p -f 4 movil/android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
-          $BT/apksigner sign --ks "$RUNNER_TEMP/protop.jks" --ks-key-alias protop --ks-pass "pass:$KP" --key-pass "pass:$KP" --out Protop.apk aligned.apk
-          $BT/apksigner verify Protop.apk && ls -la Protop.apk
+          if [ -n "$KS" ]; then
+            OUT=Protop.apk; KP="${KS%%:*}"; printf '%s' "${KS#*:}" | base64 -d > "$RUNNER_TEMP/protop.jks"
+            $BT/apksigner sign --ks "$RUNNER_TEMP/protop.jks" --ks-key-alias protop --ks-pass "pass:$KP" --key-pass "pass:$KP" --out "$OUT" aligned.apk
+            $BT/apksigner verify "$OUT"
+          else
+            # sin el secreto no se inventa una firma: se publica sin firmar, para firmarlo aparte con la firma fija
+            echo "::warning::Sin el secreto ANDROID_KEYSTORE: el APK sale sin firmar"
+            OUT=Protop-sin-firma.apk; cp aligned.apk "$OUT"
+          fi
           V=$(node -p "require('./package.json').version")
           for i in $(seq 1 40); do gh release view "v$V" >/dev/null 2>&1 && break; sleep 30; done
           gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "Protop $V" --notes "Protop $V"
-          gh release upload "v$V" Protop.apk --clobber
+          gh release upload "v$V" "$OUT" --clobber
 
   paquete:
     if: ${{ !inputs.solo_android }}
