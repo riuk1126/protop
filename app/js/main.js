@@ -10,6 +10,8 @@ import * as plat from './platform.js';
 import { S, applyTheme, applyLayout } from './settings.js';
 import { openEditor, closeEditor, bindFileInputs, syncTools, fit, renderPanel } from './editor.js';
 import * as sync from './sync.js';
+import { LESSONS, playLesson, lessonProject, openLesson } from './learn.js';
+import { takePhotos, pick } from './camera.js';
 
 let user = null;
 let update = null;
@@ -18,14 +20,14 @@ const show = (id) => ['login', 'home', 'editor'].forEach((s) => $(s).classList.t
 /* ============ arranque ============ */
 async function boot() {
   applyTheme(); applyLayout();
-  const showSplash = !plat.desktop; // en la computadora la pantalla de carga sale en su propia ventana
-  const sp = $('splash');
-  if (showSplash) mountSplash(sp, VERSION); else sp.remove();
+  // la escena de carga ocupa toda la pantalla; en la computadora empezó en su ventana y aquí solo se abre
+  const sp = $('splash'), scene = mountSplash(sp, VERSION, { start: plat.desktop ? 9 : 0 }); sp.onpointerdown = () => { scene.skip(); setTimeout(() => (sp.dataset.skip = 1), 500); };
   const t0 = performance.now();
   await store.openStore(); store.persist();
   bindFileInputs(); bindStatic(); paintUpd(false);
   user = auth.current();
-  if (showSplash) { const wait = 2900 - (performance.now() - t0); if (wait > 0) await sleep(wait); sp.classList.add('out'); setTimeout(() => sp.remove(), 500); }
+  const wait = plat.desktop ? 3500 : (scene.total + 0.25) * 1000; while (performance.now() - t0 < wait && !sp.dataset.skip) await sleep(40);
+  setTimeout(() => scene.out(), 60);
   if (user) { goHome(); verifyAccount(); } else showLogin();
   plat.appReady();
   plat.desktop?.onOpenFile?.((f) => { if (user) openFile(new File([f.data], f.name)); else toast('Inicia sesión para abrir el proyecto'); });
@@ -82,28 +84,59 @@ async function goHome() {
   if (!$('editor').classList.contains('hide')) { await closeEditor(); }
   document.body.classList.remove('focus', 'cine');
   show('home');
-  $('hBrand').innerHTML = logoSVG() + 'Protop';
+  $('hBrand').innerHTML = logoSVG();
   const first = (user.name || user.email).split(' ')[0];
   $('hHello').textContent = `Hola, ${first}`;
   $('hAcct').innerHTML = `<b>${esc((user.name || user.email)[0].toUpperCase())}</b><span>${esc(first)}</span>`;
+  homeView('start');
   await renderProjects();
   sync.setOpen(null); sync.kick(300);
 }
+function homeView(v) {
+  document.querySelectorAll('[data-hv]').forEach((b) => { b.classList.toggle('on', b.dataset.hv === v); b.setAttribute('aria-current', b.dataset.hv === v ? 'page' : 'false'); });
+  for (const [k, id] of [['start', 'hvStart'], ['open', 'hvOpen'], ['learn', 'hvLearn']]) $(id).classList.toggle('hide', k !== v);
+  $('hMain').scrollTop = 0; if (v === 'learn') renderLearn();
+}
+function renderLearn() {
+  const g = $('lGrid'); if (g.firstChild) return;
+  g.innerHTML = LESSONS.map((l) => `<button class="pcard" data-l="${l.id}"><span class="th"><canvas width="480" height="270"></canvas></span><span class="pi"><span><b class="pn">${esc(l.t)}</b><span class="pm">${esc(l.s)}</span></span></span></button>`).join('');
+  g.querySelectorAll('canvas').forEach((c, i) => playLesson(c, LESSONS[i]));
+  g.onclick = (e) => { const b = e.target.closest('[data-l]'); if (b) openLesson(LESSONS.find((l) => l.id === b.dataset.l), async (L) => { const P = lessonProject(L, user.email); await PR.save(P, cover(P)); startEditor(P); }); };
+  $('lHelp').innerHTML = HELP.map(([t, h]) => `<details><summary>${t}${ico('down')}</summary><div>${h}</div></details>`).join('');
+}
+const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function cover(P) { const c = document.createElement('canvas'); c.width = 360; c.height = Math.round(360 * P.h / P.w); const x = c.getContext('2d'); x.fillStyle = P.paper; x.fillRect(0, 0, c.width, c.height); x.drawImage(P.layers.find((L) => L.kind === 'boceto').cels[0].c, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.75); }
 async function renderProjects() {
-  const g = $('pgrid'); const q = $('hSearch').value.trim().toLowerCase();
+  const q = plain($('hSearch').value.trim());
   let list = (await store.listProjects(user.email).catch(() => [])) || [];
   list.sort((a, b) => b.updated - a.updated);
-  if (q) list = list.filter((p) => p.name.toLowerCase().includes(q));
-  const last = !q && list[0]; $('hSearchBox').classList.toggle('hide', !q && list.length < 5);
-  const img = (p) => (p.thumb && p.thumb.startsWith('data:image/') ? `<img alt="" src="${p.thumb}">` : '');
+  const img = (p) => (p.thumb && p.thumb.startsWith('data:image/') ? `<img alt="" loading="lazy" src="${p.thumb}">` : '');
   const nd = (p) => (p.mode === 'etapas' ? Math.round((p.drawings || 0) / 3) : p.drawings || 0);
   const long = (p) => `${nd(p)} ${nd(p) === 1 ? 'dibujo' : 'dibujos'} · ${((p.length || 1) / (p.fps || 24)).toLocaleString('es-PE', { maximumFractionDigits: 1 })} s`;
-  $('hLast').classList.toggle('hide', !last); if (last) $('hLast').innerHTML = `<button class="pcard big" data-id="${esc(last.id)}"><span class="th">${img(last)}</span><span class="pi"><span class="mute">Seguir donde te quedaste</span><b class="pn">${esc(last.name)}</b><span class="pm">${long(last)} · ${when(last.updated)}</span></span></button>`;
-  document.querySelector('.hstart').classList.toggle('solo', !last); $('hAll').classList.toggle('hide', !list.length && !q);
-  if (!list.length) { g.innerHTML = q ? '<div class="pempty">No hay proyectos con ese nombre.</div>' : ''; return; }
-  g.innerHTML = list.map((p) => `<div class="pcard" data-id="${esc(p.id)}" tabindex="0" role="button" aria-label="Abrir ${esc(p.name)}"><div class="th">${img(p)}</div>
+  const card = (p) => `<div class="pcard" data-id="${esc(p.id)}" tabindex="0" role="button" aria-label="Abrir ${esc(p.name)}"><div class="th">${img(p)}</div>
     <div class="pi"><div><div class="pn">${esc(p.name)}</div><div class="pm">${long(p)} · ${when(p.updated)}</div></div>
-    <button class="ib" data-more title="Opciones" aria-label="Opciones de ${esc(p.name)}">${ico('more')}</button></div></div>`).join('');
+    <button class="ib" data-more title="Opciones" aria-label="Opciones de ${esc(p.name)}">${ico('more')}</button></div></div>`;
+  $('hRec').classList.toggle('hide', !list.length); $('pgrid').innerHTML = list.slice(0, 6).map(card).join('');
+  const all = q ? list.filter((p) => plain(p.name).includes(q)) : list;
+  $('pall').innerHTML = all.map(card).join('') || `<div class="pempty">${q ? 'No hay proyectos con ese nombre.' : 'Aquí van a estar todos tus proyectos.'}</div>`;
+}
+// fotos o escaneos: cada imagen es un dibujo en el Boceto, para dibujar encima
+async function fromPhotos(files) {
+  files = [...files].filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic)$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })); if (!files.length) return;
+  modal(`<h2>${files.length === 1 ? 'Abriendo la foto…' : `Abriendo ${files.length} fotos…`}</h2><div class="bar"><i id="phBar"></i></div>`);
+  let P = null, n = 0;
+  for (const f of files) {
+    try {
+      const bmp = await createImageBitmap(f);
+      if (!P) { const k = Math.min(1, 1920 / Math.max(bmp.width, bmp.height)), ev = (v) => Math.max(64, Math.round(v * k / 2) * 2); P = PR.createProject({ owner: user.email, name: files.length === 1 ? f.name.replace(/\.[^.]+$/, '') : 'Animación con fotos', w: ev(bmp.width), h: ev(bmp.height), fps: 24 }); }
+      if (n) P.layers.forEach((L) => L.cels.push(PR.newCel(P)));
+      const c = P.layers.find((L) => L.kind === 'boceto').cels[n], s = Math.min(P.w / bmp.width, P.h / bmp.height), w = bmp.width * s, h = bmp.height * s;
+      c.c.getContext('2d').drawImage(bmp, (P.w - w) / 2, (P.h - h) / 2, w, h); c._drawn = true; c.dirty = true; if (files.length > 1) P.layers.forEach((L) => (L.cels[n].hold = 2)); bmp.close?.(); n++;
+    } catch (e) { console.warn(e); }
+    if ($('phBar')) $('phBar').style.width = n / files.length * 100 + '%'; await sleep(0);
+  }
+  closeModal(); if (!P) return toast('No se pudo abrir esa imagen');
+  P.al = P.layers.findIndex((L) => L.kind === 'linea'); await PR.save(P, cover(P)); startEditor(P); toast(n === 1 ? 'La foto está en Boceto. Dibuja encima en Vector.' : `${n} fotos en Boceto. Dibuja encima en Vector.`, 3500);
 }
 function when(t) {
   const d = (Date.now() - t) / 1000; if (d < 60) return 'ahora'; if (d < 3600) return `hace ${Math.floor(d / 60)} min`; if (d < 86400) return `hace ${Math.floor(d / 3600)} h`;
@@ -179,37 +212,27 @@ function settings() {
   $('stOut').onclick = async () => { closeModal(); if (!$('editor').classList.contains('hide')) await closeEditor(); await auth.logout(); user = null; showLogin(); };
   $('stUpd').onclick = () => { closeModal(); checkUpdates(true); };
 }
-function help() {
-  modal(`<h2>Ayuda rápida</h2>
-    <h3>Con el lápiz y los dedos</h3>
-    <div class="kbd"><kbd>Mantén quieto</kbd><span>Al terminar un trazo, deja el lápiz quieto un momento: se vuelve línea, círculo, elipse, rectángulo, triángulo o arco perfecto. Sin soltar, mueve para ajustar el tamaño.</span>
+const HELP = [
+  ['Con el lápiz y los dedos', `<div class="kbd"><kbd>Mantén quieto</kbd><span>Al terminar un trazo, deja el lápiz quieto un momento: se vuelve línea, círculo, elipse, rectángulo, triángulo o arco perfecto. Sin soltar, mueve para ajustar el tamaño.</span>
     <kbd>2 dedos</kbd><span>Arrastra para mover, pellizca para zoom y gira libremente, como en Procreate. Un toque rápido con dos dedos deshace; con tres, rehace.</span>
     <kbd>Palma automática</kbd><span>Cuando usas el lápiz, el dedo ya no raya: solo mueve el lienzo.</span>
     <kbd>Solo lápiz</kbd><span>En Ajustes, o arriba con Pro encendido: la palma y los dedos ya no dibujan.</span>
-    <kbd>Presión</kbd><span>Funciona con el lápiz de la tablet y con tabletas gráficas (Wacom, Huion, XP-Pen). Ajusta la sensibilidad en Ajustes.</span></div>
-    <h3>Tres pasos: Boceto, Vector y Color</h3>
-    <p>Cada dibujo tiene tres pasos que van siempre juntos. Bocetea en <b>Boceto</b>; en <b>Vector</b> toca <b>Pasar a vector</b> para limpiar el boceto o repásalo con tinta; en <b>Color</b> usa el <b>Bote</b> o <b>Pintar zona</b> para colorear sin tapar la línea. El boceto se ve suave debajo y con el ojo lo ocultas o cambias su intensidad.</p>
-    <h3>Tamaño y opacidad</h3>
-    <p>Sube o baja las barras del costado. Sin soltar, aleja el dedo hacia un lado para ajustar más fino.</p>
-    <h3>Color rápido</h3>
-    <p>Arrastra el círculo de color y suéltalo dentro de una zona para pintarla. En el paso Color, <b>Pintar los demás</b> lleva esos colores a los otros dibujos.</p>
-    <h3>Tus pinceles</h3>
-    <p>Toca el pincel que se ve sobre la barra de tamaño para abrir la lista. La estrella lo pone en Favoritos, arriba de la lista; <b>Crear pincel</b> e <b>Importar</b> agregan los tuyos (.brush y .brushset de Procreate, .abr de Photoshop o una imagen). Se sincronizan con tu cuenta.</p>
-    <h3>Los dibujos de abajo</h3>
-    <p>El ancho de cada dibujo es su tiempo: arrastra su borde derecho para alargarlo o acortarlo. Toca el dibujo elegido (o mantenlo presionado) para duplicar, mover, copiar o borrar. Mantén y mueve para cambiar el orden; con el mouse, solo arrástralo.</p>
-    <h3>Pro</h3>
-    <p>El botón <b>Pro</b> muestra la línea de tiempo, la X-Sheet, el zoom, el giro, las rectas, las guías y la reproducción por partes. Tócalo otra vez para ocultarlos.</p>
-    <h3>Atajos de teclado</h3>
-    <div class="kbd"><kbd>B · E · G · K · L · T</kbd><span>Pincel, borrador, bote, pintar zona, lazo, texto</span><kbd>V · H · Z · I</kbd><span>Transformar, mover vista, zoom, gotero</span>
+    <kbd>Presión</kbd><span>Funciona con el lápiz de la tablet y con tabletas gráficas (Wacom, Huion, XP-Pen). Ajusta la sensibilidad en Ajustes.</span></div>`],
+  ['Tres pasos: Boceto, Vector y Color', `<p>Cada dibujo tiene tres pasos que van siempre juntos. Bocetea en <b>Boceto</b>; en <b>Vector</b> toca <b>Pasar a vector</b> para limpiar el boceto o repásalo con tinta; en <b>Color</b> usa el <b>Bote</b> o <b>Pintar zona</b> para colorear sin tapar la línea. El boceto se ve suave debajo y con el ojo lo ocultas o cambias su intensidad.</p>`],
+  ['Tamaño y opacidad', `<p>Sube o baja las barras del costado. Sin soltar, aleja el dedo hacia un lado para ajustar más fino.</p>`],
+  ['Color rápido', `<p>Arrastra el círculo de color y suéltalo dentro de una zona para pintarla. En el paso Color, <b>Pintar los demás</b> lleva esos colores a los otros dibujos.</p>`],
+  ['Tus pinceles', `<p>Toca el pincel que se ve sobre la barra de tamaño para abrir la lista. La estrella lo pone en Favoritos, arriba de la lista; <b>Crear pincel</b> e <b>Importar</b> agregan los tuyos (.brush y .brushset de Procreate, .abr de Photoshop o una imagen). Se sincronizan con tu cuenta.</p>`],
+  ['Los dibujos de abajo', `<p>El ancho de cada dibujo es su tiempo: arrastra su borde derecho para alargarlo o acortarlo. Toca el dibujo elegido (o mantenlo presionado) para duplicar, mover, copiar o borrar. Mantén y mueve para cambiar el orden; con el mouse, solo arrástralo.</p>`],
+  ['Pro', `<p>El botón <b>Pro</b> muestra la línea de tiempo, la X-Sheet, el zoom, el giro, las rectas, las guías y la reproducción por partes. Tócalo otra vez para ocultarlos.</p>`],
+  ['Atajos de teclado', `<div class="kbd"><kbd>B · E · G · K · L · T</kbd><span>Pincel, borrador, bote, pintar zona, lazo, texto</span><kbd>V · H · Z · I</kbd><span>Transformar, mover vista, zoom, gotero</span>
     <kbd>, .  ← →</kbd><span>Dibujo anterior / siguiente</span><kbd>↑ ↓</kbd><span>Cambiar de paso (Boceto, Vector, Color)</span>
     <kbd>Espacio</kbd><span>Mantén para mover la vista · Shift+Espacio o P: reproducir</span><kbd>N</kbd><span>Dibujo en blanco</span>
     <kbd>O</kbd><span>Papel cebolla</span><kbd>Shift</kbd><span>Mientras dibujas: línea recta</span><kbd>[ ]</kbd><span>Tamaño del pincel</span>
     <kbd>R · M · 0</kbd><span>Girar, espejo, ajustar a pantalla</span><kbd>F</kbd><span>Solo el lienzo</span>
-    <kbd>Ctrl+Z / Ctrl+Y</kbd><span>Deshacer / rehacer</span><kbd>Ctrl+C / Ctrl+V</kbd><span>Copiar / pegar dibujos o recortes</span><kbd>Ctrl+D</kbd><span>Duplicar dibujo</span><kbd>Ctrl+S</kbd><span>Guardar</span><kbd>Ctrl+E</kbd><span>Exportar</span></div>
-    <h3>Cómo funciona el tiempo</h3>
-    <p>Cada dibujo dura uno o más fotogramas: usa − y + debajo del dibujo o arrastra su borde. Las marcas de abajo son sus fotogramas y la roja es donde estás. A 24 fps, un dibujo que dura 2 fotogramas es animación «en dos».</p>
-    <div class="mbtns"><button class="primary" data-close>Entendido</button></div>`, { wide: true });
-}
+    <kbd>Ctrl+Z / Ctrl+Y</kbd><span>Deshacer / rehacer</span><kbd>Ctrl+C / Ctrl+V</kbd><span>Copiar / pegar dibujos o recortes</span><kbd>Ctrl+D</kbd><span>Duplicar dibujo</span><kbd>Ctrl+S</kbd><span>Guardar</span><kbd>Ctrl+E</kbd><span>Exportar</span></div>`],
+  ['Cómo funciona el tiempo', `<p>Cada dibujo dura uno o más fotogramas: usa − y + debajo del dibujo o arrastra su borde. Las marcas de abajo son sus fotogramas y la roja es donde estás. A 24 fps, un dibujo que dura 2 fotogramas es animación «en dos».</p>`],
+];
+function help() { modal(`<h2>Ayuda</h2><div class="lhelp">${HELP.map(([t, h], i) => `<details ${i ? '' : 'open'}><summary>${t}${ico('down')}</summary><div>${h}</div></details>`).join('')}</div><div class="mbtns"><button class="primary" data-close>Entendido</button></div>`, { wide: true }); }
 
 /* ============ actualizaciones (la misma para PC y tablet) ============ */
 function paintUpd(busy) {
@@ -256,17 +279,21 @@ function bindStatic() {
   $('hSync').onclick = $('eSync').onclick = () => { sync.syncAll(); toast(navigator.onLine ? 'Sincronizando con tu cuenta…' : 'Sin internet: se sincroniza cuando vuelva la conexión'); };
   $('lgForm').addEventListener('submit', submitLogin);
   $('lgForgot').onclick = forgot;
-  $('hNew').innerHTML = ico('plus') + 'Nuevo proyecto'; $('hNew').onclick = newProject;
-  $('hOpenFile').innerHTML = ico('import') + 'Abrir archivo .protop'; $('hOpenFile').onclick = () => $('fProj').click();
-  $('fProj').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; openFile(f); };
+  const tile = (id, i, t) => ($(id).innerHTML = ico(i) + `<span>${t}</span>`);
+  tile('hNew', 'plus', 'Nuevo'); tile('hOpenFile', 'folder', 'Carpeta'); tile('hPhotos', 'image', 'Fotos'); tile('hCam', 'photo', 'Cámara'); $('hOpen2').innerHTML = ico('folder') + 'Buscar en carpetas';
+  document.querySelectorAll('[data-hv]').forEach((b) => { const [i, t] = { start: ['home', 'Inicio'], open: ['folder', 'Abrir'], learn: ['learn', 'Aprender'] }[b.dataset.hv]; b.innerHTML = ico(i) + `<span>${t}</span>`; b.onclick = () => homeView(b.dataset.hv); });
+  $('hPhotos').onclick = () => pick('fPhotos', fromPhotos); $('hCam').onclick = () => takePhotos(fromPhotos);
+  $('hNew').onclick = newProject;
+  $('hOpenFile').onclick = $('hOpen2').onclick = () => $('fProj').click();
+  $('fProj').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f && /^image\//.test(f.type)) fromPhotos([f]); else openFile(f); };
+  $('home').ondragover = (e) => e.preventDefault(); $('home').ondrop = (e) => { e.preventDefault(); const f = [...e.dataTransfer.files]; if (!f.length) return; if (/\.(protop|zip)$/i.test(f[0].name)) openFile(f[0]); else fromPhotos(f); };
   $('hAcct').onclick = (e) => menu(e.currentTarget, [
     { icon: 'gear', label: 'Ajustes', run: settings }, { icon: S.theme === 'dark' ? 'sun' : 'moon', label: S.theme === 'dark' ? 'Tema claro' : 'Tema oscuro', run: toggleTheme }, { icon: 'help', label: 'Ayuda', run: help }, { icon: 'refresh', label: 'Buscar actualización', run: () => (update ? updateBox() : checkUpdates(true)) }, '-',
     { icon: 'logout', label: 'Cerrar sesión', run: async () => { await auth.logout(); user = null; showLogin(); } },
   ]);
   $('hSearch').oninput = () => renderProjects();
-  $('hLast').onclick = (e) => { const c = e.target.closest('[data-id]'); if (c) openProject(c.dataset.id); };
-  $('pgrid').onkeydown = (e) => { if (e.key === 'Enter' && e.target.matches('.pcard')) openProject(e.target.dataset.id); };
-  $('pgrid').onclick = (e) => {
+  $('pgrid').onkeydown = $('pall').onkeydown = (e) => { if (e.key === 'Enter' && e.target.matches('.pcard')) openProject(e.target.dataset.id); };
+  $('pgrid').onclick = $('pall').onclick = (e) => {
     const card = e.target.closest('.pcard'); if (!card) return; const id = card.dataset.id;
     if (e.target.closest('[data-more]')) {
       return menu(e.target.closest('[data-more]'), [

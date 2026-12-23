@@ -6,7 +6,7 @@ import { customBrushes, deleteBrush, importBrushFile, saveBrushes, onBrushes } f
 import { brushEditor } from './brushedit.js';
 import { regions, readColors, matchColors } from './paint.js';
 import * as PR from './project.js';
-import { logoSVG } from './logo.js';
+import { takePhotos } from './camera.js';
 import { S, applyLayout } from './settings.js';
 import { openExport } from './exporter.js';
 
@@ -61,7 +61,7 @@ export function openEditor(project, h) {
   $('pFps').value = String(P.fps); if ($('pFps').value !== String(P.fps)) { $('pFps').add(new Option(P.fps + ' fps', P.fps)); $('pFps').value = String(P.fps); }
   $('pQuality').value = T.quality;
   setPanel(T.panel);
-  renderPaper(); refresh(); requestAnimationFrame(fit); updUndo(); setSaved('Guardado');
+  renderPaper(); refresh(); $('editor').style.setProperty('--bh', $('bottom').offsetHeight + 'px'); requestAnimationFrame(fit); updUndo(); setSaved('Guardado');
 }
 export function closeEditor() { stop(); commitFloat(); clearTimeout(saveTimer); return saveNow(); }
 
@@ -183,10 +183,12 @@ function applyView() {
 }
 export function fit() {
   const el = vp(); if (!el || !P) return; const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
-  const cine = document.body.classList.contains('cine') || document.body.classList.contains('focus'), side = cine ? 6 : 66;
-  const it = 6, ib = 6, il = S.lefty ? 6 : side, ir = S.lefty ? side : 6;
+  // la mesa ocupa toda la pantalla: el encuadre solo evita lo que tapan los paneles
+  const R = el.getBoundingClientRect(), G = 6, cine = document.body.matches('.cine,.focus'), box = (id) => { const e = $(id), q = e && e.getBoundingClientRect(); return q && q.width && getComputedStyle(e).visibility !== 'hidden' ? q : null; };
+  let it = G, ib = G, il = G, ir = G; const bt = box('bottom'); if (bt && bt.height) ib = R.bottom - bt.top + G;
+  if (!cine) { const tp = box('toolbar') || box('stageBar') || box('tUndo'); if (tp) it = tp.bottom - R.top + G; for (const id of ['rail', 'pcb']) { const q = box(id); if (!q) continue; if (q.left + q.width / 2 < R.left + R.width / 2) il = q.right - R.left + G; else ir = R.right - q.left + G; } }
   const aw = Math.max(50, w - il - ir), ah = Math.max(50, h - it - ib);
-  view.s = Math.min(aw / P.w, ah / P.h) * 0.98; view.r = 0;
+  view.s = Math.min(aw / P.w, ah / P.h) * 1; view.r = 0;
   placeWorldAt({ x: P.w / 2, y: P.h / 2 }, il + aw / 2, it + ah / 2); applyView(); $('tRotSel').value = '0';
 }
 function toWorld(cx, cy) {
@@ -784,6 +786,7 @@ function setupOnce() {
     else if (e.deltaMode === 0 && (Math.abs(e.deltaX) > 0 || Math.abs(e.deltaY) < 40)) { view.x -= e.deltaX; view.y -= e.deltaY; applyView(); } // touchpad
     else zoomAt(Math.exp(-Math.sign(e.deltaY) * 0.18), e.clientX, e.clientY); // rueda del mouse
   }, { passive: false });
+  new ResizeObserver(() => $('editor').style.setProperty('--bh', $('bottom').offsetHeight + 'px')).observe($('bottom'));
   new ResizeObserver(() => { if (P && !playing) { renderOverlay(); } }).observe(v);
   addEventListener('keydown', keys);
   addEventListener('keyup', (e) => { if (e.key === ' ' && spacePan) { spacePan = false; setTool(spacePrev); } });
@@ -816,7 +819,8 @@ function setupOnce() {
   ['pFirst', 'pPrev', 'pNext', 'pLoop', 'pCine', 'pHide'].forEach((id, i) => ($(id).innerHTML = ico(['first', 'prev', 'next', 'loop', 'screen', 'down'][i])));
   $('eName').addEventListener('change', (e) => { P.name = e.target.value.trim() || 'Animación'; dirty(); });
   $('eName').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
-  $('eMenu').innerHTML = ico('menu') + logoSVG(); $('eMenu').onclick = (e) => mainMenu(e.currentTarget);
+  $('eHome').innerHTML = ico('home'); $('eHome').onclick = () => hooks.onHome?.();
+  $('eMenu').innerHTML = ico('menu'); $('eMenu').onclick = (e) => mainMenu(e.currentTarget);
   $('eExport').innerHTML = ico('share') + '<span>Exportar</span>';
   $('eExport').onclick = () => { commitFloat(); stop(); openExport(api); };
   $('ePro').onclick = () => { S.pro = !S.pro; S.save(); applyLayout(); syncTools(); renderPanel(); setTimeout(fit, 60); };
@@ -827,8 +831,8 @@ export const api = { get P() { return P; }, composite, len, celAt: PR.celAt, sav
 function mainMenu(a) {
   const dark = S.theme === 'dark', full = () => { document.body.classList.add('focus'); $('cineX').classList.remove('hide'); setTimeout(fit, 30); };
   const G = [
-    ['Proyecto', [['home', 'Mis proyectos', () => hooks.onHome?.()], ['plus', 'Nuevo proyecto', () => hooks.onNew?.()], ['dup', 'Duplicar este', async () => { await saveNow(); await PR.duplicate(P.id, P.owner); toast('Copia creada en tus proyectos'); }], ['folder', 'Abrir archivo .protop', () => hooks.onOpenFile?.()], ['share', 'Guardar una copia .protop', () => openExport(api, 'project')]]],
-    ['Traer', [['image', 'Dibujos o escaneos', importImages], ['replace', 'Cambiar este dibujo por una imagen', replaceDrawing], ['video', 'Video para calcar', importVideo]]],
+    ['Proyecto', [['plus', 'Nuevo proyecto', () => hooks.onNew?.()], ['dup', 'Duplicar este', async () => { await saveNow(); await PR.duplicate(P.id, P.owner); toast('Copia creada en tus proyectos'); }], ['folder', 'Abrir archivo .protop', () => hooks.onOpenFile?.()], ['share', 'Guardar una copia .protop', () => openExport(api, 'project')]]],
+    ['Traer', [['image', 'Fotos o dibujos', importImages], ['photo', 'Cámara', () => takePhotos((f) => { imp = { w: false, g: false, f: true }; onImages(f); })], ['replace', 'Cambiar este dibujo por una imagen', replaceDrawing], ['video', 'Video para calcar', importVideo]]],
     ['Ver', [['focus', 'Solo el lienzo', full], ['fit', 'Ajustar a la pantalla', fit], ['mirror', view.m < 0 ? 'Quitar el espejo' : 'Espejo', mirror], ['rotate', 'Enderezar el lienzo', () => rotateTo(0)], ['target', 'Guías', () => guidesPop(a)], ['paper', 'Papel', () => paperPop(a)]]],
     ['Protop', [[dark ? 'sun' : 'moon', dark ? 'Tema claro' : 'Tema oscuro', () => hooks.onTheme?.()], ['gear', 'Ajustes', () => hooks.onSettings?.()], ['help', 'Ayuda', () => hooks.onHelp?.()], ['refresh', 'Buscar actualización', () => hooks.onUpdate?.()]]],
   ];
@@ -860,9 +864,7 @@ function toggleFocus() { const on = document.body.classList.toggle('focus'); $('
 // el bote y pintar zona trabajan en Color: si estás en otro paso, te llevan ahí
 function pickTool(t) { if ((t === 'fill' || t === 'lassofill') && isEt() && AL().kind !== 'color') setStage('color'); setTool(t); }
 function buildRail() {
-  $('rail').innerHTML = `<button class="rcol" id="rColor" title="Color: toca para elegir, o arrástralo a una zona para pintarla"><i></i><span>Color</span></button>`
-    + TOOLS.map(([id, i, n, k]) => `<button data-tool="${id}" class="${EXTRA.includes(id) ? 'xt' : ''}" title="${n} (${k})">${ico(i)}<span>${n}</span></button>`).join('') + `<button id="rMore" title="Texto, gotero, mano y zoom"></button>`;
-  $('rColor').onclick = (e) => colorPop(e.currentTarget); dragColor($('rColor'));
+  $('rail').innerHTML = TOOLS.map(([id, i, n, k]) => `<button data-tool="${id}" class="${EXTRA.includes(id) ? 'xt' : ''}" title="${n} (${k})">${ico(i)}<span>${n}</span></button>`).join('') + `<button id="rMore" title="Texto, gotero, mano y zoom"></button>`;
   $('rail').onclick = (e) => {
     const b = e.target.closest('[data-tool]');
     if (b) { const t = b.dataset.tool; if (t === T.tool && NEEDS_OPT.includes(t)) return toolOptions(b, t); return pickTool(t); }
@@ -911,7 +913,8 @@ const BAR = {
 };
 function buildBars() {
   const el = $('pcb'); if (el.dataset.ok) return; el.dataset.ok = 1;
-  el.innerHTML = '<button id="pcOpt"></button>' + [['s', 'Tamaño'], ['o', 'Opacidad']].map(([k, n]) => `<div class="pcw" data-k="${k}"><div class="pct" role="slider" tabindex="0" aria-orientation="vertical" aria-label="${n}" aria-valuemin="0" aria-valuemax="100"><i></i></div><small>${n}</small><b></b></div>`).join('') + '<div class="pcv hide" id="pcv"><span><i></i></span><b></b></div>';
+  el.innerHTML = '<button class="rcol" id="rColor" title="Color: toca para elegir, o arrástralo a una zona para pintarla"><i></i><span>Color</span></button><button id="pcOpt"></button>' + [['s', 'Tamaño'], ['o', 'Opacidad']].map(([k, n]) => `<div class="pcw" data-k="${k}"><div class="pct" role="slider" tabindex="0" aria-orientation="vertical" aria-label="${n}" aria-valuemin="0" aria-valuemax="100"><i></i></div><small>${n}</small><b></b></div>`).join('') + '<div class="pcv hide" id="pcv"><span><i></i></span><b></b></div>';
+  $('rColor').onclick = (e) => colorPop(e.currentTarget); dragColor($('rColor'));
   $('pcOpt').onclick = (e) => toolOptions(e.currentTarget, T.tool);
   el.querySelectorAll('.pcw').forEach((w) => {
     const k = w.dataset.k, B = BAR[k], tr = w.querySelector('.pct'); let d = null;
@@ -929,7 +932,7 @@ function buildBars() {
     const v = $('pcv'); v.classList.remove('hide'); const dot = v.querySelector('i'); const s = clamp(sizeOf() * view.s * (T.tool === 'eraser' ? 1.5 : 1), 1.5, 130);
     dot.style.width = dot.style.height = s + 'px'; dot.style.background = T.tool === 'eraser' ? 'transparent' : brush().color || T.color; dot.style.opacity = T.tool === 'eraser' ? 1 : BAR.o.get(); dot.style.outline = T.tool === 'eraser' ? '2px solid #15162c' : '';
     v.querySelector('b').textContent = k === 's' ? sizeOf() + ' px' : Math.round(BAR.o.get() * 100) + '%';
-    v.style.top = el.querySelector(`[data-k=${k}]`).offsetTop + 'px';
+    v.style.top = Math.max(0, el.querySelector(`[data-k=${k}]`).offsetTop) + 'px';
   }
 }
 function paintBars() {
@@ -945,7 +948,7 @@ function pop(anchor, html, cls = '') {
   const p = document.createElement('div'); p.className = 'pop ' + cls; p.id = 'popx'; p.innerHTML = html; document.body.append(p);
   const r = anchor.getBoundingClientRect(); const pw = p.offsetWidth, ph = p.offsetHeight;
   const side = anchor.closest('.rail,.pcb'), bot = anchor.closest('.ed-bottom');
-  let left = side ? (S.lefty ? r.left - pw - 8 : r.right + 8) : r.left; left = clamp(left, 8, innerWidth - pw - 8);
+  let left = side ? (r.left > innerWidth / 2 ? r.left - pw - 12 : r.right + 12) : r.left; left = clamp(left, 8, innerWidth - pw - 8);
   let top = side ? r.top : bot ? r.top - ph - 8 : r.bottom + 6; top = clamp(top, 8, Math.max(8, innerHeight - ph - 8));
   p.style.left = left + 'px'; p.style.top = top + 'px';
   setTimeout(() => addEventListener('pointerdown', out, true));
@@ -1078,8 +1081,10 @@ function stepDrawing(d) {
   const L = AL(); const c = cur(); const N = L.cels.length; if (!N) return;
   let i = c ? c.i + d : (d < 0 ? N - 1 : 0);
   if (i < 0 || i >= N) { if (!T.wrap) { i = clamp(i, 0, N - 1); if (c && i === c.i) return; } else i = (i + N) % N; }
-  P.frame = PR.celStart(L, i); refresh();
+  P.frame = PR.celStart(L, i); moved();
 }
+// cambiar de dibujo sin rehacer la tira de abajo: solo se mueve la marca
+function moved() { const live = !selMode && $('panelBody').dataset.k?.startsWith('cards') && document.querySelectorAll('#cards .card').length === AL().cels.length; refresh({ noPanel: live }); if (live) markPanel(true); }
 function switchLayer(d) { commitFloat(); if (isEt()) { const order = ['boceto', 'linea', 'color']; const i = order.indexOf(AL().kind); return setStage(order[clamp(i - d, 0, 2)]); } P.al = clamp(P.al + d, 0, P.layers.length - 1); refresh(); }
 function goCel(i) { const L = AL(); P.frame = PR.celStart(L, clamp(i, 0, L.cels.length - 1)); }
 
@@ -1145,15 +1150,17 @@ function setHold(cel, h) {
 
 /* ============ pestañas Boceto · Línea · Color ============ */
 const STAGE_BRUSH = { boceto: ['blue', 'pencil', 'pencil2B', 'red', 'charcoal', 'soft', 'nib', 'tech'], linea: ['nib', 'tech', 'ink', 'fine', 'hard'], color: ['marker', 'soft', 'ink', 'nib', 'tech', 'charcoal', 'hard'] };
-const STAGES = [['boceto', 'Boceto', '#5b8def'], ['linea', 'Vector', '#4342FF'], ['color', 'Color', '#FF405F']];
+const STAGES = [['boceto', 'Boceto', '#2468d6', 'pencil'], ['linea', 'Vector', '#7440e8', 'node'], ['color', 'Color', '#d9284a', 'drop']];
 function renderStageBar() {
-  const bar = $('stageBar'); if (!bar) return;
+  const bar = $('stageBar'); if (!bar) return; bar.classList.toggle('hide', !isEt());
   if (!isEt()) { bar.innerHTML = ''; delete bar.dataset.key; delete document.body.dataset.stage; return; }
   const k = AL().kind, show = T.sketchShow !== false; document.body.dataset.stage = k;
   const key = k + '|' + show; if (bar.dataset.key === key) return; bar.dataset.key = key;
-  bar.innerHTML = `<div class="steps" role="tablist">${STAGES.map(([id, n, c], i) => `<button role="tab" aria-selected="${id === k}" class="st ${id === k ? 'on' : ''}" data-st="${id}" style="--c:${c}"><b>${i + 1}</b>${n}</button>`).join('')}</div>`
-    + (k === 'boceto' ? '' : `<button class="ib ${show ? 'on' : ''}" id="sbEye" title="El boceto que se ve debajo" aria-label="Boceto debajo">${ico(show ? 'eye' : 'eyeoff')}</button>`)
-    + (k === 'linea' ? `<button class="tb go" id="sbVec" title="Convierte el boceto en líneas limpias">${ico('pen')}<span>Pasar a vector</span></button>` : k === 'color' ? `<button class="tb go" id="sbAll" title="Lleva estos colores a los otros dibujos">${ico('fill')}<span>Pintar los demás</span></button>` : '');
+  const at = STAGES.findIndex((q) => q[0] === k), was = bar.querySelector('.steps');
+  if (was) { was.style.setProperty('--at', at); was.style.setProperty('--c', STAGES[at][2]); was.querySelectorAll('.st').forEach((b, i) => { b.classList.toggle('on', i === at); b.setAttribute('aria-selected', i === at); }); while (was.nextSibling) was.nextSibling.remove(); }
+  else bar.innerHTML = `<div class="steps" role="tablist" style="--at:${at};--c:${STAGES[at][2]}"><i class="glide"></i>${STAGES.map(([id, n, c, ic], i) => `<button role="tab" aria-selected="${id === k}" class="st ${id === k ? 'on' : ''}" data-st="${id}">${ico(ic)}<span>${n}</span></button>`).join('')}</div>`;
+  bar.insertAdjacentHTML('beforeend', (k === 'boceto' ? '' : `<button class="ib ${show ? 'on' : ''}" id="sbEye" title="El boceto que se ve debajo" aria-label="Boceto debajo">${ico(show ? 'eye' : 'eyeoff')}</button>`)
+    + (k === 'linea' ? `<button class="tb go" id="sbVec" title="Convierte el boceto en líneas limpias">${ico('pen')}<span>Pasar a vector</span></button>` : k === 'color' ? `<button class="tb go" id="sbAll" title="Lleva estos colores a los otros dibujos">${ico('fill')}<span>Pintar los demás</span></button>` : ''));
   bar.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => setStage(b.dataset.st)));
   if ($('sbEye')) $('sbEye').onclick = (e) => sketchPop(e.currentTarget);
   if ($('sbVec')) $('sbVec').onclick = vectorizeBox;
@@ -1274,17 +1281,17 @@ function renderCelbar() { // solo proyectos antiguos, que todavía usan capas
 export function renderPanel() {
   if (!P) return; renderCelbar(); const body = $('panelBody'), view2 = S.pro ? T.panel : 'cards', bot = $('bottom');
   document.body.classList.toggle('picking', selMode); $('pkN').textContent = sel.size ? sel.size + (sel.size === 1 ? ' elegido' : ' elegidos') : 'Toca los dibujos';
-  const k = view2 + (S.pro && T.big ? ' big' : ''); if (body.dataset.k !== k) { body.dataset.k = k; body.className = 'panelbody ' + k; setTimeout(fit, 0); }
+  const k = view2 + (S.pro && T.big ? ' big' : ''); if (body.dataset.k !== k) { body.dataset.k = k; body.className = 'panelbody ' + k; setTimeout(fit, 40); }
   bot.classList.toggle('big', !!T.big && S.pro);
   if (view2 === 'timeline') return renderTimeline(body);
   if (view2 === 'xsheet') return renderXSheet(body);
   renderCards(body);
 }
-function markPanel() {
+function markPanel(seen) {
   const c = cur();
   document.querySelectorAll('.card').forEach((el) => {
     const on = !!c && +el.dataset.i === c.i; if (on !== el.classList.contains('cur')) el.classList.toggle('cur', on);
-    if (on) { el.style.setProperty('--k', P.frame - c.start); if (playing) keepSeen(el); }
+    if (on) { el.style.setProperty('--k', P.frame - c.start); if (playing || seen) keepSeen(el); }
   });
   const ph = document.querySelector('.tl-play'); if (ph) ph.style.left = (P.frame * cw + cw / 2) + 'px';
   document.querySelectorAll('.xs tr[data-f]').forEach((r) => r.classList.toggle('cur', +r.dataset.f === P.frame));
@@ -1302,7 +1309,7 @@ function renderCards(body) {
       <div class="cth"><span data-th="${i}"></span><span class="num" ${cel.label ? `style="background:${cel.label};color:#fff"` : ''}>${i + 1}</span><button class="cmore" title="Opciones de este dibujo" aria-label="Opciones del dibujo ${i + 1}">${ico('more')}</button></div>
       <div class="tk"><i></i></div><div class="hold"><button data-h="-1" title="Menos tiempo" aria-label="Menos tiempo">${ico('minus')}</button><b title="Escribir cuántos fotogramas dura">${holdText(cel.hold)}</b><button data-h="1" title="Más tiempo" aria-label="Más tiempo">${ico('plus')}</button></div><i class="grip" title="Arrastra para darle más o menos tiempo"></i></div>`).join('')}
     <button class="addcard" id="cdAdd" title="Agregar un dibujo en blanco">${ico('plus')}<span>Dibujo</span></button></div>`;
-  body.querySelectorAll('[data-th]').forEach((s) => { const i = +s.dataset.th; const cel = L.cels[i]; const t = mk(160, Math.round(160 * P.h / P.w)); if (P.paper !== 'transparent') t.style.background = P.paper; if (isEt()) { t.dataset.idx = i; compositeIdx(t.getContext('2d'), i, t.width, t.height); } else { t.dataset.cel = cel.id; t.getContext('2d').drawImage(cel.c, 0, 0, t.width, t.height); } s.replaceWith(t); });
+  body.querySelectorAll('[data-th]').forEach((s) => { const i = +s.dataset.th; const cel = L.cels[i]; const t = thumbFor(i, cel); if (P.paper !== 'transparent') t.style.background = P.paper; s.replaceWith(t); });
   const cards = $('cards'); cards.scrollLeft = sc;
   const cur2 = cards.querySelector('.card.cur'); if (cur2) keepSeen(cur2);
   holdMenu(cards);
@@ -1316,8 +1323,15 @@ function renderCards(body) {
     if (!selMode && was) return cardMenu(i);
     stop(); commitFloat();
     if (selMode) { if (e.shiftKey && sel.size) { const ids = [...sel].map((x) => L.cels.indexOf(x)); const a = Math.min(...ids, i), b = Math.max(...ids, i); for (let k = a; k <= b; k++) sel.add(L.cels[k]); } else sel.has(cel) ? sel.delete(cel) : sel.add(cel); }
-    goCel(i); refresh();
+    goCel(i); moved();
   };
+}
+const tcache = new WeakMap();
+function thumbFor(i, cel) {
+  const et = isEt(), key = et ? P.layers.map((L) => { const c = L.cels[i]; return c ? c.id + (c.v || '') + L.visible + L.opacity : '-'; }).join('|') + P.al : cel.id + (cel.v || '');
+  let e = tcache.get(cel); if (e && e.key === key && e.t.height === Math.round(160 * P.h / P.w)) { if (et) e.t.dataset.idx = i; return e.t; }
+  const t = mk(160, Math.round(160 * P.h / P.w)); if (et) { t.dataset.idx = i; compositeIdx(t.getContext('2d'), i, t.width, t.height); } else { t.dataset.cel = cel.id; t.getContext('2d').drawImage(cel.c, 0, 0, t.width, t.height); }
+  tcache.set(cel, { key, t }); return t;
 }
 // arrastrar el borde derecho: más o menos tiempo
 function dragHold(cards, card, e) {

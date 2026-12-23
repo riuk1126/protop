@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Protop</title>
-<meta name="theme-color" content="#222327">
+<meta name="theme-color" content="#fbfaf6">
 <link rel="icon" href="img/icon.png">
 <link rel="stylesheet" href="css/splash.css">
 <link rel="stylesheet" href="css/app.css">
@@ -32,42 +32,55 @@
   <div class="lg-art" id="lgArt" aria-hidden="true"></div>
 </section>
 
-<!-- ===== PROYECTOS ===== -->
+<!-- ===== INICIO ===== -->
 <section id="home" class="screen hide">
-  <header class="hd">
+  <nav class="hnav" aria-label="Secciones">
     <div class="brand" id="hBrand"></div>
-    <label class="hsearch" id="hSearchBox"><input id="hSearch" type="search" placeholder="Buscar un proyecto" aria-label="Buscar proyectos"></label>
-    <div class="hd-r">
-      <button class="upd hide" id="hUpd"></button>
-      <button class="sync" id="hSync"></button>
-      <button class="acct" id="hAcct" aria-label="Tu cuenta, ajustes y ayuda"></button>
-    </div>
-  </header>
-  <div class="hwrap">
-    <h1 id="hHello">Hola</h1>
-    <div class="hstart">
-      <div id="hLast" class="hlast hide"></div>
+    <button data-hv="start" class="on"></button>
+    <button data-hv="open"></button>
+    <button data-hv="learn"></button>
+    <div class="sp"></div>
+    <button class="upd hide" id="hUpd"></button>
+    <button class="sync" id="hSync"></button>
+    <button class="acct" id="hAcct" aria-label="Tu cuenta, ajustes y ayuda"></button>
+  </nav>
+  <main class="hmain" id="hMain">
+    <div class="hv" id="hvStart">
+      <h1 id="hHello">Hola</h1>
       <div class="hact">
-        <button class="primary" id="hNew"></button>
+        <button id="hNew" class="go"></button>
         <button id="hOpenFile"></button>
+        <button id="hPhotos"></button>
+        <button id="hCam"></button>
       </div>
+      <h2 id="hRec">Recientes</h2>
+      <div class="pgrid big" id="pgrid"></div>
     </div>
-    <h2 id="hAll">Tus proyectos</h2>
-    <div class="pgrid" id="pgrid"></div>
-  </div>
+    <div class="hv hide" id="hvOpen">
+      <div class="hvh"><h1>Abrir</h1><input id="hSearch" type="search" placeholder="Buscar un proyecto" aria-label="Buscar proyectos"><button id="hOpen2"></button></div>
+      <div class="pgrid" id="pall"></div>
+    </div>
+    <div class="hv hide" id="hvLearn">
+      <h1>Aprender</h1>
+      <div class="lgrid" id="lGrid"></div>
+      <h2>Cómo se usa Protop</h2>
+      <div class="lhelp" id="lHelp"></div>
+    </div>
+  </main>
 </section>
 
 <!-- ===== EDITOR: una sola pantalla para tablet y computadora ===== -->
 <section id="editor" class="screen hide">
   <header class="ed-top">
-    <div class="et-l">
-      <button class="mbtn" id="eMenu" title="Proyectos, importar, ajustes y ayuda" aria-label="Menú"></button>
+    <div class="et-l isl">
+      <button class="ib" id="eHome" title="Volver al inicio" aria-label="Volver al inicio"></button>
+      <button class="ib" id="eMenu" title="Importar, ver, ajustes y ayuda" aria-label="Menú"></button>
       <div class="pinfo"><input id="eName" aria-label="Nombre del proyecto"><small id="eMeta"></small></div>
       <button class="ib" id="tUndo" title="Deshacer (Ctrl+Z)" aria-label="Deshacer"></button>
       <button class="ib" id="tRedo" title="Rehacer (Ctrl+Y)" aria-label="Rehacer"></button>
     </div>
-    <div class="et-c" id="stageBar"></div>
-    <div class="et-r">
+    <div class="et-c isl" id="stageBar"></div>
+    <div class="et-r isl">
       <button class="upd hide" id="eUpd"></button>
       <button class="sync" id="eSync"></button>
       <button class="tb" id="tOnion" title="Papel cebolla: ver los dibujos de antes y después (O)"></button>
@@ -76,7 +89,7 @@
     </div>
   </header>
 
-  <div class="ed-tools" id="toolbar">
+  <div class="ed-tools isl" id="toolbar">
     <button id="tStraight" class="tb" title="Líneas rectas (mantén Shift)"></button>
     <button id="tShapes" class="tb" title="Mantén al final del trazo para hacer una forma perfecta"></button>
     <button class="tb" id="tPen" title="Solo lápiz: los dedos mueven y hacen zoom"></button>
@@ -94,8 +107,9 @@
     <button class="tb" id="tFocus" title="Solo el lienzo (F)"></button>
   </div>
 
+  <nav class="rail isl" id="rail" aria-label="Herramientas"></nav>
+  <div class="pcb isl" id="pcb"></div>
   <div class="ed-mid">
-    <nav class="rail" id="rail" aria-label="Herramientas"></nav>
     <div id="vp">
       <div id="stage">
         <canvas id="cPaper"></canvas>
@@ -108,7 +122,6 @@
       </div>
       <canvas id="cOver"></canvas>
       <div id="brushCursor"></div>
-      <div class="pcb" id="pcb"></div>
       <button class="vp-tag" id="vpTag" title="Ajustar a la pantalla"></button>
       <div class="shape-tag hide" id="shapeTag"></div>
       <div class="floatbar hide" id="floatBar"></div>
@@ -116,7 +129,7 @@
     </div>
   </div>
 
-  <footer class="ed-bottom" id="bottom">
+  <footer class="ed-bottom isl" id="bottom">
     <div class="trans2">
       <div class="seg views">
         <button class="on" data-view="cards">Dibujos</button>
@@ -152,9 +165,11 @@
 
 <input type="file" id="fImgs" accept="image/*" multiple hidden>
 <input type="file" id="fImg1" accept="image/*" hidden>
+<input type="file" id="fPhotos" accept="image/*" multiple hidden>
+<input type="file" id="fCam" accept="image/*" capture="environment" hidden>
 <input type="file" id="fBrush" multiple hidden>
 <input type="file" id="fVideo" accept="video/*" hidden>
-<input type="file" id="fProj" accept=".protop,.zip,application/zip" hidden>
+<input type="file" id="fProj" accept=".protop,.zip,application/zip,image/*" hidden>
 <div id="toast"></div>
 <script src="vendor/jszip.min.js"></script>
 <script type="module" src="js/main.js"></script>

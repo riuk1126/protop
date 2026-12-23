@@ -1,37 +1,7 @@
-/* Pantalla de carga de Protop: la pelota llega volando y choca con el cuadro */
+/* Pantalla de carga (la escena se dibuja en js/splash.js) y piezas del logo */
 @font-face{font-family:Outfit;src:url(../vendor/outfit.woff2) format('woff2');font-weight:100 900;font-display:swap}
-.splash,.splash *{box-sizing:border-box}
 .plogo{display:block;overflow:visible}
 .plogo .pl-bg,.plogo .pl-sq,.plogo .pl-ball,.plogo .pl-ring{transform-box:fill-box;transform-origin:center}
-
-.splash{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#161719;font-family:Outfit,system-ui,sans-serif;color:#f2f2ef;transition:opacity .45s ease}
-.splash.out{opacity:0;pointer-events:none}
-.sp-card{width:min(640px,92vw);display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:34px;align-items:center;padding:36px 40px 30px;border-radius:26px;background:#212226;border:1px solid #ffffff14;box-shadow:0 40px 90px -30px #000c,inset 0 1px 0 #ffffff10;position:relative;overflow:hidden}
-.sp-logo{width:100%;aspect-ratio:1;position:relative;z-index:1}
-.sp-logo .plogo{width:100%;height:100%}
-.sp-txt{position:relative;z-index:1}
-.sp-name{font-size:64px;font-weight:800;letter-spacing:-.04em;line-height:1;display:flex}
-.sp-name span{display:inline-block;opacity:0;transform:translateY(30px) rotate(6deg);animation:spLetter .55s cubic-bezier(.2,1.4,.4,1) forwards}
-.sp-name span.o{color:#FF405F}
-.sp-sub{margin:10px 0 26px;color:#a9abb3;font-size:16px;opacity:0;animation:spFade .6s 1.7s forwards}
-.sp-bar{height:6px;border-radius:6px;background:#ffffff14;overflow:hidden}
-.sp-bar i{display:block;height:100%;width:0;border-radius:6px;background:#FF405F;animation:spLoad 2.6s .3s cubic-bezier(.4,.1,.3,1) forwards}
-.sp-meta{display:flex;justify-content:space-between;margin-top:10px;font-size:13px;color:#a9abb3}
-.sp-meta b{font-weight:500;color:#f2f2ef}
-
-/* animación del logo */
-.splash .pl-bg{animation:spBg .6s cubic-bezier(.2,1.3,.4,1) both}
-.splash .pl-sq{animation:spSq .7s .25s cubic-bezier(.2,1.5,.4,1) both,spSquash .5s 1.05s ease-out}
-.splash .pl-ball{animation:spBall .45s .7s cubic-bezier(.6,0,.9,.6) both,spBob 2.4s 2s ease-in-out infinite}
-.splash .pl-ring{opacity:0;animation:spRing .7s 1.08s ease-out}
-@keyframes spBg{from{transform:scale(.6) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
-@keyframes spSq{from{transform:scale(0) rotate(-20deg)}to{transform:none}}
-@keyframes spSquash{0%{transform:none}30%{transform:scale(1.07,.9) translate(2%,6%)}65%{transform:scale(.97,1.04)}100%{transform:none}}
-@keyframes spBall{0%{transform:translate(-2600px,-3400px) scale(.5,1.6) rotate(-28deg);opacity:0}15%{opacity:1}100%{transform:none;opacity:1}}
-@keyframes spBob{0%,100%{transform:none}50%{transform:translate(-40px,-60px)}}
-@keyframes spRing{0%{opacity:.9;transform:scale(.3)}100%{opacity:0;transform:scale(2.6)}}
-@keyframes spLetter{to{opacity:1;transform:none}}
-@keyframes spFade{to{opacity:1}}
-@keyframes spLoad{0%{width:0}30%{width:38%}55%{width:52%}80%{width:86%}100%{width:100%}}
-@media(max-width:560px){.sp-card{grid-template-columns:1fr;text-align:center;justify-items:center}.sp-logo{width:150px}.sp-name{justify-content:center;font-size:52px}.sp-txt{width:100%}}
-@media (prefers-reduced-motion:reduce){.splash *{animation-duration:.01s!important;animation-delay:0s!important}}
+.plogo .pl-ring{opacity:0}
+.splash{position:fixed;inset:0;z-index:400;background:#fbfaf6;overflow:hidden}
+.sp-c{position:absolute;inset:0;width:100%;height:100%;display:block}
