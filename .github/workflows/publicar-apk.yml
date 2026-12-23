@@ -1,0 +1,20 @@
+name: Publicar APK firmado
+on:
+  push:
+    branches: [apk]
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V=$(cat version.txt)
+          BT=$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
+          # solo sale si lleva la firma fija de Protop
+          $BT/apksigner verify --print-certs Protop.apk | grep -q d3e118b9c70f58190681334789b2bc1ebbf63f28a40debe1a99fb2a1349f3ac1
+          gh release upload "v$V" Protop.apk --clobber
+          gh release delete-asset "v$V" Protop-sin-firma.apk --yes || true
