@@ -4,6 +4,7 @@
 import * as auth from './auth.js';
 import * as store from './store.js';
 import { mergeBrushes } from './brushlib.js';
+import { mergeFolders } from './folders.js';
 
 const SB_URL = 'https://yaeqxcwvlsnzqcqldktu.supabase.co';
 const SB_KEY = 'sb_publishable_vaojAI6KzIL0SYFPBtJcCA_p0Hgzziz';
@@ -100,6 +101,7 @@ export async function syncAll() {
       await push(owner, L.id, R); changed = true;
     }
     await syncBrushes(owner);
+    if (await syncFolders(owner)) changed = true;
     setState('ok', 'Todo sincronizado');
   } catch (e) {
     if (e.offline) setState('offline'); else if (e.noSession) setState('nosession'); else { console.error(e); setState('error', e.message); }
@@ -116,6 +118,15 @@ async function syncBrushes(owner) {
   try { remote = JSON.parse(await (await download(file)).text()); } catch (e) { if (![400, 404].includes(e.status)) throw e; }
   const r = mergeBrushes(remote);
   if (r.upload && r.list.length) await upload(file, new Blob([JSON.stringify(r.list)]), 'application/json');
+}
+
+// carpetas del inicio: un archivo por cuenta
+async function syncFolders(owner) {
+  const file = owner + '/_carpetas/carpetas.json'; let remote = [];
+  try { remote = JSON.parse(await (await download(file)).text()); } catch (e) { if (![400, 404].includes(e.status)) throw e; }
+  const r = mergeFolders(owner, remote);
+  if (r.upload && r.list.length) await upload(file, new Blob([JSON.stringify(r.list)]), 'application/json');
+  return r.changed;
 }
 
 async function removeLocal(id) {
@@ -176,6 +187,7 @@ async function push(owner, id, R) {
 // eventos: guardar, borrar, volver internet
 addEventListener('protop:saved', () => kick(4000));
 addEventListener('protop:brushes', () => kick(3000));
+addEventListener('protop:folders', () => kick(1500));
 addEventListener('protop:deleted', (e) => markDeleted(e.detail.owner, e.detail.id));
 addEventListener('online', () => kick(1500));
 addEventListener('offline', () => setState('offline'));

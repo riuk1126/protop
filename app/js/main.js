@@ -11,6 +11,7 @@ import { S, applyTheme, applyLayout } from './settings.js';
 import { openEditor, closeEditor, bindFileInputs, syncTools, fit, renderPanel } from './editor.js';
 import * as sync from './sync.js';
 import { LESSONS, playLesson, lessonProject, openLesson } from './learn.js';
+import * as FD from './folders.js';
 import { PRIVACY, TERMS } from './legal.js';
 
 let user = null;
@@ -86,7 +87,7 @@ async function goHome() {
   $('toast').classList.remove('show');
   show('home');
   $('hBrand').innerHTML = logoSVG({ tile: false, mono: 'currentColor' });
-  homeView('open');
+  homeView('open'); $('hSearch').value = '';
   await renderProjects();
   sync.setOpen(null); sync.kick(300);
 }
@@ -105,18 +106,78 @@ function renderLearn() {
 }
 const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function cover(P) { const c = document.createElement('canvas'); c.width = 360; c.height = Math.round(360 * P.h / P.w); const x = c.getContext('2d'); x.fillStyle = P.paper; x.fillRect(0, 0, c.width, c.height); x.drawImage(P.layers.find((L) => L.kind === 'boceto').cels[0].c, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.75); }
+let here = null; // carpeta abierta en el inicio
+const nd = (p) => (p.mode === 'etapas' ? Math.round((p.drawings || 0) / 3) : p.drawings || 0);
+const img = (p) => (p.thumb && p.thumb.startsWith('data:image/') ? `<img alt="" draggable="false" loading="lazy" src="${p.thumb}">` : '');
+const count = (n) => (n ? `${n} ${n === 1 ? 'animación' : 'animaciones'}` : 'Vacía');
+const allProjects = async () => ((await store.listProjects(user.email).catch(() => [])) || []).sort((a, b) => b.updated - a.updated);
+const inFolder = (p) => (FD.folder(user.email, p.folder) ? p.folder : null); // si la carpeta ya no existe, vuelve al inicio
 async function renderProjects() {
-  const q = plain($('hSearch').value.trim());
-  let list = (await store.listProjects(user.email).catch(() => [])) || [];
-  list.sort((a, b) => b.updated - a.updated);
-  const img = (p) => (p.thumb && p.thumb.startsWith('data:image/') ? `<img alt="" loading="lazy" src="${p.thumb}">` : '');
-  const nd = (p) => (p.mode === 'etapas' ? Math.round((p.drawings || 0) / 3) : p.drawings || 0);
-  const long = (p) => `${nd(p)} ${nd(p) === 1 ? 'dibujo' : 'dibujos'} · ${((p.length || 1) / (p.fps || 24)).toLocaleString('es-PE', { maximumFractionDigits: 1 })} s`;
+  const q = plain($('hSearch').value.trim()), list = await allProjects(); if (here && !FD.folder(user.email, here)) here = null;
+  const F = FD.folder(user.email, here);
   const card = (p) => `<div class="pcard doc" data-id="${esc(p.id)}" tabindex="0" role="button" aria-label="Abrir ${esc(p.name)}"><div class="th">${img(p)}</div>
-    <div class="dbar"><b class="pn">${esc(p.name)}</b><span class="pm">${p.w} × ${p.h}<br>${long(p)}</span><button data-more title="Opciones" aria-label="Opciones de ${esc(p.name)}">${ico('down')}</button></div></div>`;
+    <div class="dcap"><div><b class="pn">${esc(p.name)}</b><span class="pm">${nd(p)} ${nd(p) === 1 ? 'dibujo' : 'dibujos'} · ${((p.length || 1) / (p.fps || 24)).toLocaleString('es-PE', { maximumFractionDigits: 1 })} s · ${when(p.updated)}</span></div><button data-more title="Opciones" aria-label="Opciones de ${esc(p.name)}">${ico('more')}</button></div></div>`;
   $('hSearch').classList.toggle('hide', !q && list.length < 10);
-  const all = q ? list.filter((p) => plain(p.name).includes(q)) : list;
-  $('pgrid').innerHTML = all.map(card).join('') || (q ? '<div class="pempty">No hay proyectos con ese nombre.</div>' : '');
+  $('fHead').classList.toggle('hide', !F || !!q); if (F) $('fHead').innerHTML = `<button id="fBack" data-drop="" title="Volver a todos los documentos">${ico('prev')}<span>Documentos</span></button><h1 style="--fc:${F.color}">${ico('folder')}<span>${esc(F.name)}</span></h1><button class="ib" id="fMore" title="Opciones de la carpeta" aria-label="Opciones de la carpeta">${ico('more')}</button><button id="fAdd">${ico('plus')}<span>Agregar animaciones</span></button>`;
+  const roots = !F && !q && (list.length || FD.folders(user.email).length); $('fGrid').classList.toggle('hide', !roots);
+  $('fGrid').innerHTML = roots ? FD.folders(user.email).map((f) => { const n = list.filter((p) => p.folder === f.id).length; return `<div class="fold" data-f="${esc(f.id)}" data-drop="${esc(f.id)}" style="--fc:${f.color}" tabindex="0" role="button" aria-label="Carpeta ${esc(f.name)}">${ico('folder')}<span><b>${esc(f.name)}</b><small>${count(n)}</small></span><button data-fmore title="Opciones de la carpeta" aria-label="Opciones de ${esc(f.name)}">${ico('more')}</button></div>`; }).join('') + `<button class="fold new" id="fNew">${ico('plus')}<span>Nueva carpeta</span></button>` : '';
+  const show = q ? list.filter((p) => plain(p.name).includes(q)) : list.filter((p) => inFolder(p) === (F ? F.id : null));
+  $('pgrid').innerHTML = show.map(card).join('') || (q ? '<div class="pempty">No hay proyectos con ese nombre.</div>' : F ? '<div class="pempty mid">Esta carpeta está vacía.</div>' : '');
+}
+async function moveTo(ids, f) {
+  for (const id of ids) { const m = await store.getProject(id); if (!m || (m.folder || null) === (f || null)) continue; m.folder = f || null; m.syncDirty = true; m.updated = (m.updated || Date.now()) + 1; await store.putProject(m); }
+  await renderProjects(); sync.kick(500); const F = FD.folder(user.email, f); toast((ids.length === 1 ? 'Animación movida' : `${ids.length} animaciones movidas`) + (F ? ` a «${F.name}»` : ' a Documentos'));
+}
+// crear o editar una carpeta: nombre y color
+function folderBox(f, done) {
+  let color = f?.color || FD.COLORS[FD.folders(user.email).length % FD.COLORS.length];
+  const b = modal(`<h2>${f ? 'Editar carpeta' : 'Nueva carpeta'}</h2><label class="fld">Nombre<input id="fdN" maxlength="60" value="${esc(f?.name || '')}" placeholder="Por ejemplo: Prácticas"></label>
+    <div class="fcols" role="group" aria-label="Color">${FD.COLORS.map((c, i) => `<button data-c="${c}" style="--fc:${c}" aria-label="Color ${i + 1}">${ico('folder')}</button>`).join('')}</div>
+    <div class="mbtns"><button data-close>Cancelar</button><button class="primary" id="fdOk">${f ? 'Guardar' : 'Crear carpeta'}</button></div>`);
+  const paint = () => b.querySelectorAll('[data-c]').forEach((x) => { x.classList.toggle('on', x.dataset.c === color); x.setAttribute('aria-pressed', x.dataset.c === color); }); paint();
+  b.querySelectorAll('[data-c]').forEach((x) => (x.onclick = () => { color = x.dataset.c; paint(); }));
+  const i = b.querySelector('#fdN'), go = () => { const name = i.value.trim(); if (!name) { i.focus(); return toast('Ponle un nombre a la carpeta'); } closeModal(); const id = FD.saveFolder(user.email, { id: f?.id, name, color }); done ? done(id) : renderProjects(); };
+  b.querySelector('#fdOk').onclick = go; i.onkeydown = (e) => { if (e.key === 'Enter') go(); }; setTimeout(() => { i.focus(); i.select(); }, 40);
+}
+function folderMenu(a, id) {
+  const f = FD.folder(user.email, id); if (!f) return;
+  menu(a, [
+    { icon: 'text', label: 'Cambiar nombre o color', run: () => folderBox(f) }, { icon: 'plus', label: 'Agregar animaciones', run: () => addTo(id) }, '-',
+    { icon: 'trash', label: 'Borrar carpeta', danger: true, run: () => confirmBox('¿Borrar la carpeta?', `Se borra «${f.name}», pero no tus animaciones: vuelven a Documentos.`, 'Borrar carpeta', () => { FD.deleteFolder(user.email, id); if (here === id) here = null; renderProjects(); }) },
+  ]);
+}
+function pickFolder(id, now) {
+  const L = FD.folders(user.email), b = modal(`<h2>Mover a una carpeta</h2><div class="flist">${now ? `<button data-to="">${ico('home')}<span>Documentos</span></button>` : ''}${L.filter((f) => f.id !== now).map((f) => `<button data-to="${esc(f.id)}" style="--fc:${f.color}">${ico('folder')}<span>${esc(f.name)}</span></button>`).join('')}<button id="flN">${ico('plus')}<span>Nueva carpeta</span></button></div><div class="mbtns"><button data-close>Cancelar</button></div>`);
+  b.querySelectorAll('[data-to]').forEach((x) => (x.onclick = () => { closeModal(); moveTo([id], x.dataset.to); })); b.querySelector('#flN').onclick = () => folderBox(null, (f) => moveTo([id], f));
+}
+async function addTo(fid) {
+  const L = (await allProjects()).filter((p) => p.folder !== fid); if (!L.length) return toast('No hay otras animaciones para agregar');
+  const on = new Set(), b = modal(`<h2>Agregar a «${esc(FD.folder(user.email, fid).name)}»</h2><div class="fpick">${L.map((p) => `<button data-p="${esc(p.id)}" aria-pressed="false"><span class="th">${img(p)}</span><b>${esc(p.name)}</b><small>${esc(FD.folder(user.email, p.folder)?.name || '')}</small></button>`).join('')}</div><div class="mbtns"><button data-close>Cancelar</button><button class="primary" id="fpOk" disabled>Agregar</button></div>`, { wide: true });
+  b.querySelector('.fpick').onclick = (e) => { const x = e.target.closest('[data-p]'); if (!x) return; const id = x.dataset.p; on.has(id) ? on.delete(id) : on.add(id); x.classList.toggle('on', on.has(id)); x.setAttribute('aria-pressed', on.has(id)); b.querySelector('#fpOk').disabled = !on.size; b.querySelector('#fpOk').textContent = on.size ? `Agregar ${on.size}` : 'Agregar'; };
+  b.querySelector('#fpOk').onclick = () => { closeModal(); moveTo([...on], fid); };
+}
+// arrastrar una animación a una carpeta: con el mouse directo; con el dedo o el lápiz, mantén presionado y mueve
+function bindDrag() {
+  const root = $('hvOpen'); let d = null, eat = false;
+  const quit = () => { if (!d) return; clearTimeout(d.t); d.g?.remove(); d.el.classList.remove('lifted'); document.querySelectorAll('.dropon').forEach((x) => x.classList.remove('dropon')); document.body.classList.remove('fdrag'); d = null; };
+  const lift = () => { if (!d || d.g) return; eat = true; const r = d.el.querySelector('.th').getBoundingClientRect(); d.g = d.el.querySelector('.th').cloneNode(true); d.g.className = 'fghost'; d.g.style.height = 150 * r.height / r.width + 'px'; document.body.append(d.g); d.el.classList.add('lifted'); document.body.classList.add('fdrag'); put(); };
+  const put = () => { d.g.style.transform = `translate(${d.x - 75}px,${d.y - 50}px)`; const o = document.elementFromPoint(d.x, d.y)?.closest('[data-drop]'); if (o !== d.over) { d.over?.classList.remove('dropon'); o?.classList.add('dropon'); d.over = o; } };
+  root.addEventListener('pointerdown', (e) => { eat = false; quit(); const el = e.target.closest('.pcard'); if (!el || e.button || e.target.closest('[data-more]')) return; d = { el, id: el.dataset.id, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, mouse: e.pointerType === 'mouse', p: e.pointerId }; if (!d.mouse) d.t = setTimeout(() => { navigator.vibrate?.(15); lift(); }, 380); });
+  addEventListener('pointermove', (e) => { if (!d || e.pointerId !== d.p) return; d.x = e.clientX; d.y = e.clientY; if (!d.g) { if (Math.hypot(d.x - d.sx, d.y - d.sy) < 9) return; if (!d.mouse) return quit(); lift(); } put(); });
+  addEventListener('pointerup', (e) => { if (!d || e.pointerId !== d.p) return; const { g, over, id, el, x, y, sx, sy } = d; quit(); if (!g) return; if (over) moveTo([id], over.dataset.drop); else if (Math.hypot(x - sx, y - sy) < 9) cardMenuHome(el.querySelector('[data-more]'), id); });
+  addEventListener('pointercancel', quit);
+  root.addEventListener('touchmove', (e) => { if (d?.g) e.preventDefault(); }, { passive: false }); root.addEventListener('contextmenu', (e) => { if (e.target.closest('.pcard')) e.preventDefault(); });
+  root.addEventListener('click', (e) => { if (eat) { eat = false; e.stopPropagation(); e.preventDefault(); } }, true);
+}
+async function cardMenuHome(a, id) {
+  const m = await store.getProject(id); if (!m) return;
+  menu(a, [
+    { icon: 'folder', label: 'Abrir', run: () => openProject(id) },
+    { icon: 'text', label: 'Cambiar nombre', run: () => promptBox('Nombre de la animación', 'Nombre', m.name, async (v) => { const n = await store.getProject(id); n.name = v; n.syncDirty = true; n.updated = Date.now(); await store.putProject(n); renderProjects(); sync.kick(500); }) },
+    { icon: 'folderin', label: 'Mover a una carpeta', run: () => pickFolder(id, inFolder(m)) },
+    { icon: 'dup', label: 'Duplicar', run: async () => { await PR.duplicate(id, user.email); renderProjects(); sync.kick(500); } }, '-',
+    { icon: 'trash', label: 'Borrar', danger: true, run: () => confirmBox('¿Borrar la animación?', `«${m.name}» se borrará de este equipo y de la nube (también de tus otros equipos). No se puede recuperar.`, 'Borrar', async () => { await PR.remove(id); renderProjects(); }) },
+  ]);
 }
 // fotos o escaneos: cada imagen es un dibujo en el Boceto, para dibujar encima
 async function fromPhotos(files) {
@@ -134,7 +195,7 @@ async function fromPhotos(files) {
     if ($('phBar')) $('phBar').style.width = n / files.length * 100 + '%'; await sleep(0);
   }
   closeModal(); if (!P) return toast('No se pudo abrir esa imagen');
-  P.al = P.layers.findIndex((L) => L.kind === 'linea'); await PR.save(P, cover(P)); startEditor(P); toast(n === 1 ? 'La foto está en Boceto. Dibuja encima en Vector.' : `${n} fotos en Boceto. Dibuja encima en Vector.`, 3500);
+  P.al = P.layers.findIndex((L) => L.kind === 'linea'); P.folder = here; await PR.save(P, cover(P)); startEditor(P); toast(n === 1 ? 'La foto está en Boceto. Dibuja encima en Vector.' : `${n} fotos en Boceto. Dibuja encima en Vector.`, 3500);
 }
 function when(t) {
   const d = (Date.now() - t) / 1000; if (d < 60) return 'ahora'; if (d < 3600) return `hace ${Math.floor(d / 60)} min`; if (d < 86400) return `hace ${Math.floor(d / 3600)} h`;
@@ -154,11 +215,13 @@ function startEditor(P) {
 const editorHooks = { onUpdate: () => (update ? updateBox() : checkUpdates(true)), onHome: () => goHome(), onNew: () => newProject(), onOpenFile: () => $('fProj').click(), onSettings: () => settings(), onHelp: () => help(), onTheme: () => toggleTheme() };
 
 const SIZES = [['HD', 1280, 720, 'Liviano y rápido en la tablet'], ['Full HD', 1920, 1080, 'Más detalle, usa más memoria'], ['Cuadrado', 1080, 1080, 'Instagram'], ['Vertical', 1080, 1920, 'TikTok, Reels, Shorts'], ['4:3 clásico', 1440, 1080, 'Como el papel de animación'], ['Pequeño', 960, 540, 'Muchísimos dibujos, muy rápido']];
-function newProject() {
+const inHome = () => !$('home').classList.contains('hide');
+async function newProject() {
+  const used = new Set((await allProjects()).map((p) => p.name)); let num = 1; while (used.has('Animación ' + num)) num++;
   let sel = 0;
   const shape = (w, h) => { const k = 46 / Math.max(w, h); return `<i style="width:${Math.round(w * k)}px;height:${Math.round(h * k)}px"></i>`; };
   const b = modal(`<h2>Nuevo proyecto</h2>
-    <label class="fld">Nombre<input id="npN" value="Animación ${new Date().toLocaleDateString('es-PE')}"></label>
+    <label class="fld">Nombre<input id="npN" value="Animación ${num}"></label>
     <h3>Forma del lienzo</h3><div id="npS" class="shapes">${SIZES.map((s, i) => `<button class="${i ? '' : 'on'}" data-i="${i}"><span class="shp">${shape(s[1], s[2])}</span><b>${s[0]}</b><small>${s[1]} × ${s[2]}</small><small>${s[3]}</small></button>`).join('')}
     <button data-i="c"><span class="shp"><i class="dash"></i></span><b>A tu medida</b><small>Escribe ancho y alto</small></button></div>
     <div class="grid2 hide" id="npC"><label class="fld">Ancho<input id="npW" type="number" value="1600" min="64" max="4096"></label><label class="fld">Alto<input id="npH" type="number" value="900" min="64" max="4096"></label></div>
@@ -168,13 +231,13 @@ function newProject() {
   b.querySelector('#npOk').onclick = async () => {
     let w, h; if (sel === 'c') { w = Math.max(64, Math.min(4096, +$('npW').value | 0)); h = Math.max(64, Math.min(4096, +$('npH').value | 0)); } else [, w, h] = SIZES[+sel];
     const P = PR.createProject({ owner: user.email, name: $('npN').value.trim() || 'Animación', w, h, fps: +$('npF').value, mode: 'etapas' });
-    closeModal(); await PR.save(P, ''); startEditor(P);
+    P.folder = inHome() ? here : null; closeModal(); await PR.save(P, ''); startEditor(P);
   };
 }
 async function openFile(file) {
   if (!file) return;
   const b = modal(`<h2>Abriendo proyecto…</h2><div class="bar"><i id="ofBar"></i></div>`);
-  try { const P = await PR.fromFile(file, user.email, (v) => ($('ofBar').style.width = v * 100 + '%')); await PR.save(P, ''); closeModal(); if (!$('editor').classList.contains('hide')) await closeEditor(); startEditor(P); toast('Proyecto abierto'); }
+  try { const P = await PR.fromFile(file, user.email, (v) => ($('ofBar').style.width = v * 100 + '%')); P.folder = inHome() ? here : null; await PR.save(P, ''); closeModal(); if (!$('editor').classList.contains('hide')) await closeEditor(); startEditor(P); toast('Proyecto abierto'); }
   catch (e) { closeModal(); toast('Ese archivo no es un proyecto de Protop'); }
 }
 
@@ -279,7 +342,7 @@ function bindStatic() {
   $('lgForgot').onclick = forgot;
   const tile = (id, i, t) => { $(id).innerHTML = ico(i); $(id).title = t; $(id).setAttribute('aria-label', t); };
   tile('hOpenFile', 'folder', 'Abrir desde una carpeta'); tile('hPhotos', 'image', 'Fotos'); tile('hNew', 'plus', 'Nuevo');
-  document.querySelectorAll('[data-hv]').forEach((b) => (b.onclick = () => homeView(b.dataset.hv)));
+  document.querySelectorAll('[data-hv]').forEach((b) => (b.onclick = () => { if (b.dataset.hv === 'open' && b.classList.contains('on')) { here = null; $('hSearch').value = ''; renderProjects(); } homeView(b.dataset.hv); }));
   const pick = (id, fn) => { const i = $(id); i.onchange = () => { const f = [...i.files]; i.value = ''; if (f.length) fn(f); }; i.click(); };
   $('hSettings').innerHTML = ico('gear'); $('hSettings').onclick = settings; $('hInfo').innerHTML = ico('help');
   $('hInfo').onclick = (e) => menu(e.currentTarget, [{ icon: 'lock', label: 'Política de privacidad', run: () => legal(PRIVACY) }, { icon: 'paper', label: 'Términos y condiciones', run: () => legal(TERMS) }]);
@@ -289,17 +352,15 @@ function bindStatic() {
   $('fProj').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f && /^image\//.test(f.type)) fromPhotos([f]); else openFile(f); };
   $('home').ondragover = (e) => e.preventDefault(); $('home').ondrop = (e) => { e.preventDefault(); const f = [...e.dataTransfer.files]; if (!f.length) return; if (/\.(protop|zip)$/i.test(f[0].name)) openFile(f[0]); else fromPhotos(f); };
   $('hSearch').oninput = () => renderProjects();
+  bindDrag();
+  const openF = (id) => { here = id || null; $('hMain').scrollTop = 0; renderProjects(); };
+  $('fGrid').onclick = (e) => { const m = e.target.closest('[data-fmore]'), f = e.target.closest('[data-f]'); if (e.target.closest('#fNew')) return folderBox(); if (m) return folderMenu(m, f.dataset.f); if (f) openF(f.dataset.f); };
+  $('fGrid').onkeydown = (e) => { if (e.key === 'Enter' && e.target.matches('[data-f]')) openF(e.target.dataset.f); };
+  $('fHead').onclick = (e) => { if (e.target.closest('#fBack')) openF(null); else if (e.target.closest('#fMore')) folderMenu($('fMore'), here); else if (e.target.closest('#fAdd')) addTo(here); };
   $('pgrid').onkeydown = (e) => { if (e.key === 'Enter' && e.target.matches('.pcard')) openProject(e.target.dataset.id); };
   $('pgrid').onclick = (e) => {
     const card = e.target.closest('.pcard'); if (!card) return; const id = card.dataset.id;
-    if (e.target.closest('[data-more]')) {
-      return menu(e.target.closest('[data-more]'), [
-        { icon: 'folder', label: 'Abrir', run: () => openProject(id) },
-        { icon: 'text', label: 'Cambiar nombre', run: async () => { const m = await store.getProject(id); promptBox('Nombre del proyecto', 'Nombre', m.name, async (v) => { m.name = v; m.syncDirty = true; m.updated = Date.now(); await store.putProject(m); renderProjects(); sync.kick(500); }); } },
-        { icon: 'dup', label: 'Duplicar', run: async () => { await PR.duplicate(id, user.email); renderProjects(); sync.kick(500); } },
-        { icon: 'trash', label: 'Borrar', run: async () => { const m = await store.getProject(id); confirmBox('¿Borrar el proyecto?', `«${m.name}» se borrará de este equipo y de la nube (también de tus otros equipos). No se puede recuperar.`, 'Borrar', async () => { await PR.remove(id); renderProjects(); }); } },
-      ]);
-    }
+    const mo = e.target.closest('[data-more]'); if (mo) return cardMenuHome(mo, id);
     openProject(id);
   };
   addEventListener('beforeunload', () => { if (!$('editor').classList.contains('hide')) closeEditor(); });

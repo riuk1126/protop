@@ -1,7 +1,7 @@
 // Textos del signo de interrogación. Describen lo que Protop hace de verdad: si cambia la app, hay que cambiarlos.
 const F = '22 de diciembre de 2026';
 export const PRIVACY = ['Política de privacidad', `<p class="small">Última actualización: ${F}</p>
-<h3>Qué datos usa Protop</h3><p>Tu cuenta RAIKI (correo, nombre y contraseña), tus proyectos (dibujos, tiempos, notas y miniaturas), los pinceles que creas o importas, y si guardaste desde la computadora o la tablet, con el modelo del equipo.</p>
+<h3>Qué datos usa Protop</h3><p>Tu cuenta RAIKI (correo, nombre y contraseña), tus proyectos (dibujos, tiempos, notas y miniaturas), las carpetas y los pinceles que creas o importas, y si guardaste desde la computadora o la tablet, con el modelo del equipo.</p>
 <h3>Para qué</h3><p>Para que entres con tu cuenta y veas los mismos proyectos en todos tus equipos. Protop no muestra publicidad, no vende tus datos y no incluye herramientas de seguimiento.</p>
 <h3>Dónde se guardan</h3><p>Primero en tu equipo, para que trabajes sin internet. Cuando hay conexión, se copian a los servidores de RAIKI, alojados en Supabase, en un espacio que corresponde a tu cuenta. Las actualizaciones se descargan desde GitHub.</p>
 <h3>Tu contraseña</h3><p>Se envía cifrada al servidor de cuentas para comprobarla. Para que puedas entrar sin internet, en tu equipo queda una huella de la contraseña, no la contraseña.</p>

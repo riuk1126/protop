@@ -33,6 +33,7 @@ const P = {
   node: '<path d="M5 19C5 10 10 5 19 5"/><rect x="2.500" y="16.500" width="5" height="5" rx="1"/><rect x="16.500" y="2.500" width="5" height="5" rx="1"/><path d="M5 5h6"/><circle cx="5" cy="5" r="1.500"/>',
   pencil: '<path d="M4 20l1.200-4.800L16 4.400a2.200 2.200 0 0 1 3.200 0l.4.400a2.200 2.200 0 0 1 0 3.200L8.800 18.800z"/><path d="M14 6.500l3.500 3.500M5.200 15.200l3.600 3.600"/>',
   drop: '<path d="M12 3s6.500 6.800 6.500 11.500a6.500 6.500 0 0 1-13 0C5.500 9.800 12 3 12 3z"/>',
+  folderin: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h7M12.500 10l3 3-3 3"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   zone: '<path d="M12 3c5 0 9 3.200 9 7.500S17 19 12 19 3 15 3 10.500 7 3 12 3z" stroke-dasharray="3 3"/><path d="M8 8h8M7 11h10M9 14h6"/>',
   more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
@@ -112,6 +113,7 @@ export function promptBox(title, label, value, fn) {
 
 // cerrar una ventanita tocando el lienzo no debe dejar un punto dibujado
 export function swallow(e) {
+  if (e.target.closest?.('.hmain')) { const f = (x) => { x.stopPropagation(); x.preventDefault(); }; addEventListener('click', f, { capture: true, once: true }); setTimeout(() => removeEventListener('click', f, true), 500); return; } // en el inicio: cerrar el menú no abre una animación
   if (!e.target.closest?.('#vp') || e.target.closest('button,.pcb')) return;
   e.stopPropagation(); const f = (x) => x.stopPropagation(); addEventListener('touchstart', f, { capture: true, once: true }); setTimeout(() => removeEventListener('touchstart', f, true), 250);
 }

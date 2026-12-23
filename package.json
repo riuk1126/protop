@@ -1,13 +1,13 @@
 {
   "name": "protop",
   "productName": "Protop",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "description": "Estudio de animación cuadro a cuadro: dibuja, dale tiempo y mira tus dibujos moverse.",
   "main": "desktop/main.js",
   "author": { "name": "Mayckol Mori · Arquizo", "email": "mayckol@arquizo.com" },
   "license": "UNLICENSED",
   "private": true,
-  "protop": { "minShell": "1.0.0", "notes": "Inicio nuevo: Abrir documentos y Aprender en medio, y Carpeta, Fotos y Nuevo en la esquina." },
+  "protop": { "minShell": "1.0.0", "notes": "Carpetas para organizar tus animaciones y tarjetas más limpias, con el nombre debajo." },
   "scripts": {
     "start": "electron .",
     "version-js": "node scripts/version.js",
