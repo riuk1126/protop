@@ -1,13 +1,13 @@
 {
   "name": "protop",
   "productName": "Protop",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "description": "Estudio de animación cuadro a cuadro: dibuja, dale tiempo y mira tus dibujos moverse.",
   "main": "desktop/main.js",
   "author": { "name": "Mayckol Mori · Arquizo", "email": "mayckol@arquizo.com" },
   "license": "UNLICENSED",
   "private": true,
-  "protop": { "minShell": "1.0.0", "notes": "Animación de inicio nueva con tu logo, grises neutros con verde menta suave, editor con barras angostas, lienzo más grande, la parte de abajo a la mitad y modo diestro o zurdo." },
+  "protop": { "minShell": "1.0.0", "notes": "Logo nuevo en violeta y blanco, los colores de toda la app a juego y una animación de inicio nueva." },
   "scripts": {
     "start": "electron .",
     "version-js": "node scripts/version.js",

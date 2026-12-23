@@ -3,7 +3,7 @@
 import { uid } from './ui.js';
 
 const key = (o) => 'protop-carpetas:' + o;
-export const COLORS = ['#6FDDA5', '#7d7cff', '#ff5a74', '#ff9f43', '#f5cf45', '#45c97f', '#3fb8e8'];
+export const COLORS = ['#7d7cff', '#ff5a74', '#ff9f43', '#f5cf45', '#45c97f', '#3fb8e8', '#6FDDA5'];
 const read = (o) => { try { const l = JSON.parse(localStorage.getItem(key(o)) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
 const write = (o, l) => localStorage.setItem(key(o), JSON.stringify(l));
 const valid = (f) => f && typeof f.id === 'string' && f.upd > 0 && (f.del || typeof f.name === 'string');

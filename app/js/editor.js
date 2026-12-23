@@ -819,7 +819,7 @@ function setupOnce() {
   ['pFirst', 'pPrev', 'pNext', 'pLoop', 'pCine', 'pHide'].forEach((id, i) => ($(id).innerHTML = ico(['first', 'prev', 'next', 'loop', 'screen', 'down'][i])));
   $('eName').addEventListener('change', (e) => { P.name = e.target.value.trim() || 'Animación'; dirty(); });
   $('eName').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
-  $('eHome').innerHTML = logoSVG({ tile: false, mono: 'currentColor' }); $('eHome').onclick = () => hooks.onHome?.();
+  $('eHome').innerHTML = logoSVG({ tile: true }); $('eHome').onclick = () => hooks.onHome?.();
   $('eMenu').innerHTML = ico('menu'); $('eMenu').onclick = (e) => mainMenu(e.currentTarget);
   $('eExport').innerHTML = ico('share');
   $('eExport').onclick = () => { commitFloat(); stop(); openExport(api); };
@@ -992,7 +992,7 @@ async function onBrushFiles(files) {
   for (const f of files) { try { const r = await importBrushFile(f); if (r.image) { if (files.length === 1) return newBrush({ name: r.name.slice(0, 28), image: r.image }); saveBrushes([last = { size: 24, op: 100, space: 12, flow: 100, flat: 100, id: 'c_' + Math.random().toString(36).slice(2, 12), name: r.name.slice(0, 28), tip: r.image.toDataURL('image/png') }]); n++; } else { saveBrushes(r.list); n += r.list.length; last = r.list[0]; } } catch (e) { console.warn(e); toast(e.message || 'No se pudo importar', 5000); if (files.length === 1) return; } }
   if (n) { useBrush(last.id); toast(n === 1 ? 'Pincel importado' : `${n} pinceles importados. Están en «Mis pinceles».`, 3500); }
 }
-const PALETTE = ['#054948', '#20FE83', '#2b2a28', '#000000', '#5f6166', '#9ca0a6', '#ffffff', '#3b7ae6', '#4342FF', '#e0483e', '#FF405F', '#f08a24', '#f2c12e', '#3fae5b', '#16a6a0', '#8a4fd1', '#e86aa8', '#7a4a2a', '#d9b48f', '#1b2a4a'];
+const PALETTE = ['#7545F9', '#A98DFF', '#2b2a28', '#000000', '#5f6166', '#9ca0a6', '#ffffff', '#3b7ae6', '#4342FF', '#e0483e', '#FF405F', '#f08a24', '#f2c12e', '#3fae5b', '#16a6a0', '#8a4fd1', '#e86aa8', '#7a4a2a', '#d9b48f', '#1b2a4a'];
 function colorPop(a) {
   const p = pop(a, `<h3>Color</h3><div class="sws">${PALETTE.map((c) => `<button data-c="${c}" style="background:${c}" class="${c === T.color ? 'on' : ''}" title="${c}"></button>`).join('')}</div>
     <h3 style="margin-top:14px">Recientes</h3><div class="sws">${T.recent.map((c) => `<button data-c="${esc(c)}" style="background:${esc(c)}"></button>`).join('')}</div>

@@ -47,7 +47,7 @@ function bounceArt() {
 
 /* ============ inicio de sesión (cuenta RAIKI, la misma de ArkiPro) ============ */
 function showLogin(msg) {
-  show('login'); $('lgLogo').innerHTML = logoSVG({ tile: false }); $('lgArt').innerHTML = bounceArt();
+  show('login'); $('lgLogo').innerHTML = logoSVG({ tile: true }); $('lgArt').innerHTML = bounceArt();
   const recent = auth.accounts().slice(0, 3);
   $('lgRecent').innerHTML = recent.map((a) => `<button type="button" data-e="${esc(a.email)}"><b>${esc((a.name || a.email)[0].toUpperCase())}</b>${esc(a.email)}</button>`).join('');
   $('lgRecent').onclick = (e) => { const b = e.target.closest('[data-e]'); if (b) { $('lgEmail').value = b.dataset.e; $('lgPass').focus(); } };
@@ -86,7 +86,7 @@ async function goHome() {
   document.body.classList.remove('focus', 'cine');
   $('toast').classList.remove('show');
   show('home');
-  $('hBrand').innerHTML = logoSVG({ tile: false, mono: 'currentColor' });
+  $('hBrand').innerHTML = logoSVG({ tile: true });
   homeView('open'); $('hSearch').value = '';
   await renderProjects();
   sync.setOpen(null); sync.kick(300);
@@ -292,7 +292,7 @@ const HELP = [
     <kbd>O</kbd><span>Papel cebolla</span><kbd>Shift</kbd><span>Mientras dibujas: línea recta</span><kbd>[ ]</kbd><span>Tamaño del pincel</span>
     <kbd>R · M · 0</kbd><span>Girar, espejo, ajustar a pantalla</span><kbd>F</kbd><span>Solo el lienzo</span>
     <kbd>Ctrl+Z / Ctrl+Y</kbd><span>Deshacer / rehacer</span><kbd>Ctrl+C / Ctrl+V</kbd><span>Copiar / pegar dibujos o recortes</span><kbd>Ctrl+D</kbd><span>Duplicar dibujo</span><kbd>Ctrl+S</kbd><span>Guardar</span><kbd>Ctrl+E</kbd><span>Exportar</span></div>`],
-  ['Cómo funciona el tiempo', `<p>Cada dibujo dura uno o más fotogramas: arrastra su borde derecho, o tócalo y usa − y +. Las marcas de abajo son sus fotogramas y la verde es donde estás. A 24 fps, un dibujo que dura 2 fotogramas es animación «en dos».</p>`],
+  ['Cómo funciona el tiempo', `<p>Cada dibujo dura uno o más fotogramas: arrastra su borde derecho, o tócalo y usa − y +. Las marcas de abajo son sus fotogramas y la morada es donde estás. A 24 fps, un dibujo que dura 2 fotogramas es animación «en dos».</p>`],
 ];
 function help() { modal(`<h2>Ayuda</h2><div class="lhelp">${HELP.map(([t, h], i) => `<details ${i ? '' : 'open'}><summary>${t}${ico('down')}</summary><div>${h}</div></details>`).join('')}</div><div class="mbtns"><button class="primary" data-close>Entendido</button></div>`, { wide: true }); }
 
