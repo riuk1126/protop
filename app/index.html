@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Protop</title>
-<meta name="theme-color" content="#0d0e24">
+<meta name="theme-color" content="#222327">
 <link rel="icon" href="img/icon.png">
 <link rel="stylesheet" href="css/splash.css">
 <link rel="stylesheet" href="css/app.css">
@@ -12,105 +12,90 @@
 <body>
 <div class="splash" id="splash"></div>
 
-<!-- ===== INICIO DE SESIÓN ===== -->
+<!-- ===== ENTRADA ===== -->
 <section id="login" class="screen hide">
-  <div class="lg-art">
-    <div class="lg-logo" id="lgLogo"></div>
-    <h1>Protop</h1>
-    <p>Dibuja, dale tiempo y mira tus dibujos moverse.</p>
-    <div class="lg-flip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-  </div>
   <div class="lg-form">
     <form id="lgForm" autocomplete="on" novalidate>
-      <h2 id="lgTitle">Inicia sesión</h2>
-      <p class="mute" id="lgSub">Usa tu cuenta RAIKI: el mismo correo y contraseña con los que entras a ArkiPro y Kivo.</p>
+      <div class="lg-brand"><span class="lg-logo" id="lgLogo"></span>Protop</div>
+      <h1 id="lgTitle">Entra a tu mesa de animación</h1>
+      <p class="mute" id="lgSub">Con tu cuenta RAIKI, la misma de ArkiPro y Kivo.</p>
       <div id="lgRecent" class="lg-recent"></div>
       <label class="fld">Correo<input id="lgEmail" type="email" inputmode="email" autocomplete="username" placeholder="tu@arquizo.com" required></label>
       <label class="fld">Contraseña<input id="lgPass" type="password" autocomplete="current-password" required></label>
       <label class="chk"><input type="checkbox" id="lgRemember" checked> Mantener la sesión abierta</label>
-      <p class="err" id="lgErr"></p>
+      <p class="err" id="lgErr" role="alert"></p>
       <button class="primary big" id="lgGo" type="submit">Entrar</button>
-      <div class="lg-links"><button type="button" class="link" id="lgForgot">Olvidé mi contraseña</button></div>
-      <p class="mute small">Sin internet, Protop abre igual con tu última sesión. Tus proyectos se guardan en este equipo.</p>
+      <button type="button" class="link" id="lgForgot">Olvidé mi contraseña</button>
+      <p class="mute small">Sin internet, Protop abre igual con tu última sesión.</p>
     </form>
   </div>
+  <div class="lg-art" id="lgArt" aria-hidden="true"></div>
 </section>
 
 <!-- ===== PROYECTOS ===== -->
 <section id="home" class="screen hide">
   <header class="hd">
     <div class="brand" id="hBrand"></div>
-    <div class="sp"></div>
-    <button class="sync" id="hSync"></button>
-    <button class="upd" id="hUpd" title="Buscar e instalar actualizaciones"></button>
-    <button class="ib" id="hTheme" title="Tema"></button>
-    <button class="ib" id="hSettings" title="Ajustes"></button>
-    <button class="acct" id="hAcct"></button>
+    <label class="hsearch" id="hSearchBox"><input id="hSearch" type="search" placeholder="Buscar un proyecto" aria-label="Buscar proyectos"></label>
+    <div class="hd-r">
+      <button class="upd hide" id="hUpd"></button>
+      <button class="sync" id="hSync"></button>
+      <button class="acct" id="hAcct" aria-label="Tu cuenta, ajustes y ayuda"></button>
+    </div>
   </header>
   <div class="hwrap">
-    <div class="hhero">
-      <div>
-        <h1 id="hHello">Hola</h1>
-        <p class="mute">Empieza una animación nueva o abre una de tus pruebas de lápiz.</p>
-        <div class="row">
-          <button class="primary big" id="hNew"></button>
-          <button class="big" id="hOpenFile"></button>
-        </div>
+    <h1 id="hHello">Hola</h1>
+    <div class="hstart">
+      <div id="hLast" class="hlast hide"></div>
+      <div class="hact">
+        <button class="primary" id="hNew"></button>
+        <button id="hOpenFile"></button>
       </div>
     </div>
-    <div class="hbar"><h2>Tus proyectos</h2><input id="hSearch" placeholder="Buscar…" aria-label="Buscar proyectos"></div>
+    <h2 id="hAll">Tus proyectos</h2>
     <div class="pgrid" id="pgrid"></div>
-    <p class="mute small" id="hNote">Tus proyectos se guardan en este equipo y se sincronizan con tu cuenta RAIKI: los ves igual en la computadora y en la tablet. Sin internet sigues trabajando; se sube cuando vuelve la conexión.</p>
   </div>
 </section>
 
-<!-- ===== EDITOR ===== -->
+<!-- ===== EDITOR: una sola pantalla para tablet y computadora ===== -->
 <section id="editor" class="screen hide">
   <header class="ed-top">
-    <button class="logo-btn" id="eHome" title="Proyectos"></button>
-    <div class="pinfo"><input id="eName" aria-label="Nombre del proyecto"><small id="eMeta"></small></div>
-    <div class="sp"></div>
-    <button class="sync" id="eSync"></button>
-    <button class="upd" id="eUpd" title="Buscar e instalar actualizaciones"></button>
-    <button id="eProjects" class="tb"></button>
-    <button id="eImport" class="tb"></button>
-    <button id="eExport" class="tb accent"></button>
-    <div class="vsep"></div>
-    <button class="ib" id="eSettings" title="Ajustes"></button>
-    <button class="ib" id="eHelp" title="Ayuda"></button>
-    <button class="ib" id="eTheme" title="Tema"></button>
+    <div class="et-l">
+      <button class="mbtn" id="eMenu" title="Proyectos, importar, ajustes y ayuda" aria-label="Menú"></button>
+      <div class="pinfo"><input id="eName" aria-label="Nombre del proyecto"><small id="eMeta"></small></div>
+      <button class="ib" id="tUndo" title="Deshacer (Ctrl+Z)" aria-label="Deshacer"></button>
+      <button class="ib" id="tRedo" title="Rehacer (Ctrl+Y)" aria-label="Rehacer"></button>
+    </div>
+    <div class="et-c" id="stageBar"></div>
+    <div class="et-r">
+      <button class="upd hide" id="eUpd"></button>
+      <button class="sync" id="eSync"></button>
+      <button class="tb" id="tOnion" title="Papel cebolla: ver los dibujos de antes y después (O)"></button>
+      <button class="tb" id="ePro" title="Mostrar u ocultar las herramientas avanzadas">Pro</button>
+      <button class="tb accent" id="eExport"></button>
+    </div>
   </header>
 
   <div class="ed-tools" id="toolbar">
-    <button class="ib" id="tFocus" title="Modo enfoque (F)"></button>
-    <button class="ib" id="tUndo" title="Deshacer (Ctrl+Z)"></button>
-    <button class="ib" id="tRedo" title="Rehacer (Ctrl+Y)"></button>
-    <div class="vsep"></div>
-    <span class="lbl">Tamaño</span>
-    <input type="range" id="tSize" min="1" max="120" aria-label="Tamaño">
-    <input id="tSizeN" class="num" inputmode="numeric" aria-label="Tamaño en píxeles">
     <button id="tStraight" class="tb" title="Líneas rectas (mantén Shift)"></button>
     <button id="tShapes" class="tb" title="Mantén al final del trazo para hacer una forma perfecta"></button>
-    <button id="tBrushSel" class="tb" title="Pinceles"></button>
-    <button id="tColor" class="swatch" title="Color"><i></i></button>
+    <button class="tb" id="tPen" title="Solo lápiz: los dedos mueven y hacen zoom"></button>
     <div class="vsep"></div>
-    <button class="ib" id="tZOut" title="Alejar"></button>
+    <button class="ib" id="tZOut" title="Alejar" aria-label="Alejar"></button>
     <button class="tb" id="tFit" title="Ajustar a la pantalla"></button>
-    <button class="ib" id="tZIn" title="Acercar"></button>
-    <button class="ib" id="tRot" title="Girar el lienzo"></button>
+    <button class="ib" id="tZIn" title="Acercar" aria-label="Acercar"></button>
+    <div class="vsep"></div>
+    <button class="ib" id="tRot" title="Girar el lienzo" aria-label="Girar el lienzo"></button>
     <select id="tRotSel" aria-label="Ángulo"></select>
-    <button class="ib" id="tMirror" title="Espejo (ver al revés)"></button>
+    <button class="tb" id="tMirror" title="Espejo (ver al revés)"></button>
     <div class="vsep"></div>
-    <button class="ib" id="tOnion" title="Papel cebolla (O)"></button>
-    <button class="ib" id="tReg" title="Guías: regla de los tercios, cuadrícula, zona segura"></button>
-    <button class="ib" id="tPaper" title="Papel"></button>
-    <button class="ib" id="tPen" title="Solo lápiz: los dedos mueven y hacen zoom"></button>
-    <div class="vsep"></div>
-    <button class="tb" id="tLayout" title="Lienzo grande con herramientas al costado"></button>
+    <button class="tb" id="tReg" title="Regla de los tercios, cuadrícula, zona segura"></button>
+    <button class="tb" id="tPaper" title="Papel"></button>
+    <button class="tb" id="tFocus" title="Solo el lienzo (F)"></button>
   </div>
 
   <div class="ed-mid">
-    <nav class="rail" id="rail"></nav>
+    <nav class="rail" id="rail" aria-label="Herramientas"></nav>
     <div id="vp">
       <div id="stage">
         <canvas id="cPaper"></canvas>
@@ -123,47 +108,45 @@
       </div>
       <canvas id="cOver"></canvas>
       <div id="brushCursor"></div>
-      <div class="stagebar hide" id="stageBar"></div>
-      <div class="sbar sbarL" id="sbarL"></div>
-      <div class="sbar sbarR" id="sbarR"></div>
       <div class="pcb" id="pcb"></div>
-      <div class="vp-tag" id="vpTag"></div>
+      <button class="vp-tag" id="vpTag" title="Ajustar a la pantalla"></button>
       <div class="shape-tag hide" id="shapeTag"></div>
       <div class="floatbar hide" id="floatBar"></div>
-      <div class="empty-hint hide" id="emptyHint"></div>
       <button class="cine-x hide" id="cineX"></button>
     </div>
   </div>
 
   <footer class="ed-bottom" id="bottom">
-    <div class="trans">
-      <div class="seg"><button id="pIn" class="tb sm" title="Marcar inicio">In</button><button id="pOut" class="tb sm" title="Marcar final">Out</button></div>
-      <select id="pQuality" aria-label="Calidad de reproducción"><option value="1">Completa</option><option value="720" selected>Auto (720p)</option><option value="480">Rápida (480p)</option></select>
-      <select id="pFps" aria-label="Fotogramas por segundo"></select>
-      <div class="transport">
-        <button class="ib" id="pFirst" title="Al inicio"></button>
-        <button class="ib" id="pPrev" title="Dibujo anterior (,)"></button>
-        <button class="play" id="pPlay" title="Reproducir (Espacio)"></button>
-        <button class="ib" id="pNext" title="Dibujo siguiente (.)"></button>
-        <button class="ib on" id="pLoop" title="Repetir"></button>
-      </div>
-      <button class="ib" id="pCine" title="Ver en pantalla completa"></button>
-      <div class="fcount"><span>Fotograma <b id="fNum">1</b> / <span id="fTot">1</span></span><small id="fDraw">Dibujo 01</small></div>
-      <div class="ppick" id="pPick"><b id="pkN"></b><button class="ib" id="pkDel" title="Eliminar los elegidos"></button><button class="sm accent" id="pkOk">Listo</button></div>
-      <button class="tb sm" id="pFlip" title="Reproducir solo los dibujos cercanos"></button>
-      <label class="chk sm"><input type="checkbox" id="pWrap"> Dar la vuelta</label>
-      <div class="sp"></div>
+    <div class="trans2">
       <div class="seg views">
-        <button class="tb sm on" data-view="cards">Dibujos</button>
-        <button class="tb sm" data-view="timeline">Línea de tiempo</button>
-        <button class="tb sm" data-view="xsheet">X-Sheet</button>
+        <button class="on" data-view="cards">Dibujos</button>
+        <button data-view="timeline">Línea de tiempo</button>
+        <button data-view="xsheet">X-Sheet</button>
       </div>
-      <button class="ib" id="pExpand" title="Agrandar panel"></button>
-      <button class="ib" id="pHide" title="Ocultar panel"></button>
+      <button id="pIn" class="sm" title="La reproducción empieza en este fotograma">Inicio aquí</button><button id="pOut" class="sm" title="La reproducción termina en este fotograma">Final aquí</button>
+      <button class="sm" id="pFlip" title="Reproducir solo los dibujos cercanos"></button>
+      <label class="chk sm"><input type="checkbox" id="pWrap"> Del último pasa al primero</label>
+      <div class="sp"></div>
+      <label class="spd">Calidad<select id="pQuality"><option value="1">Completa</option><option value="720" selected>Automática</option><option value="480">Rápida</option></select></label>
+      <button class="sm" id="pExpand" title="Panel más alto"></button>
     </div>
-    <div class="celbar" id="celBar"></div>
+    <div class="trans">
+      <div class="transport">
+        <button class="ib" id="pFirst" title="Al inicio" aria-label="Al inicio"></button>
+        <button class="ib" id="pPrev" title="Dibujo anterior (,)" aria-label="Dibujo anterior"></button>
+        <button class="play" id="pPlay" title="Reproducir (P)" aria-label="Reproducir"></button>
+        <button class="ib" id="pNext" title="Dibujo siguiente (.)" aria-label="Dibujo siguiente"></button>
+        <button class="ib" id="pLoop" title="Repetir" aria-label="Repetir"></button>
+      </div>
+      <div class="fcount"><b id="fDraw">Dibujo 1 de 1</b><small id="fTime"></small></div>
+      <div class="celbar" id="celBar"></div>
+      <input type="range" id="flipSlider" min="0" max="0" value="0" aria-label="Pasar dibujos">
+      <div class="ppick" id="pPick"><b id="pkN"></b><button class="sm" id="pkL"></button><button class="sm" id="pkR"></button><button class="sm" id="pkCopy"></button><button class="sm" id="pkLab"></button><button class="sm dangerTxt" id="pkDel"></button><button class="sm accent" id="pkOk">Listo</button></div>
+      <label class="spd">Velocidad<select id="pFps" title="Fotogramas por segundo"></select></label>
+      <button class="ib" id="pCine" title="Ver en pantalla completa" aria-label="Ver en pantalla completa"></button>
+      <button class="ib" id="pHide" title="Ocultar o mostrar los dibujos" aria-label="Ocultar o mostrar los dibujos"></button>
+    </div>
     <div class="panelbody" id="panelBody"></div>
-    <div class="flipbar"><span>Pasar dibujos</span><input type="range" id="flipSlider" min="0" max="0" value="0" aria-label="Pasar dibujos"><b id="flipInfo">1 / 1</b></div>
   </footer>
 </section>
 

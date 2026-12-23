@@ -15,15 +15,15 @@ export function openExport(api, preset = 'video') {
   const P = api.P; let fmt = preset;
   const n = api.len(); const hasRange = P.inM != null || P.outM != null;
   const b = modal(`<h2>Exportar animación</h2>
-    <p>${esc(P.name)} · ${n} fotogramas · ${(n / P.fps).toFixed(2)} s a ${P.fps} fps</p>
-    ${FORMATS.map(([k, t, d, tag]) => `<button class="opt ${k === fmt ? 'on' : ''}" data-f="${k}"><span><b>${t}</b><small>${d}</small></span>${tag ? `<span class="tag">${tag}</span>` : ''}</button>`).join('')}
-    <div class="grid2" id="exOpts">
+    <p>${esc(P.name)} · ${(n / P.fps).toLocaleString('es-PE', { maximumFractionDigits: 2 })} s · ${n} fotogramas a ${P.fps} fps</p>
+    <div class="exg"><div>${FORMATS.map(([k, t, d, tag]) => `<button class="opt ${k === fmt ? 'on' : ''}" data-f="${k}"><span><b>${t}</b><small>${d}</small></span>${tag ? `<span class="tag">${tag}</span>` : ''}</button>`).join('')}</div>
+    <div id="exOpts">
       <label class="fld">Tamaño<select id="exS"><option value="1">${P.w} × ${P.h}</option><option value="0.5">${Math.round(P.w / 2)} × ${Math.round(P.h / 2)}</option><option value="0.25">${Math.round(P.w / 4)} × ${Math.round(P.h / 4)}</option></select></label>
-      <label class="fld">Qué exportar<select id="exR"><option value="all">Toda la animación</option>${hasRange ? '<option value="io" selected>Solo de In a Out</option>' : ''}</select></label>
+      <label class="fld">Qué exportar<select id="exR"><option value="all">Toda la animación</option>${hasRange ? '<option value="io" selected>Solo de Inicio a Final</option>' : ''}</select></label>
       <label class="fld">Repetir (video)<select id="exL"><option value="1">1 vez</option><option value="2">2 veces</option><option value="3">3 veces</option><option value="5">5 veces</option></select></label>
-      <label class="chk" style="margin-top:34px"><input type="checkbox" id="exP" checked> Incluir el papel</label>
+      <label class="chk"><input type="checkbox" id="exP" checked> Incluir el papel</label>
       ${P.mode === 'etapas' ? `<label class="chk"><input type="checkbox" id="exK" ${api.sketchInExport() ? 'checked' : ''}> Incluir el boceto</label>` : ''}
-    </div>
+    </div></div>
     <div class="bar hide" id="exBar"><i></i></div><p class="small mute" id="exMsg" style="margin-top:8px"></p>
     <div class="mbtns"><button data-close>Cerrar</button><button class="primary" id="exGo">${ico('share')}Exportar</button></div>`, { wide: true });
   if (P.w * P.h > 2.2e6) b.querySelector('#exS').value = '0.5';

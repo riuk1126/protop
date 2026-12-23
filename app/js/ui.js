@@ -28,6 +28,9 @@ const P = {
   onion: '<rect x="3" y="7" width="12" height="12" rx="2"/><rect x="9" y="3" width="12" height="12" rx="2"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/>',
   paper: '<rect x="4" y="3" width="16" height="18" rx="2"/>',
+  cloud: '<path d="M7 18a4.500 4.500 0 0 1-.6-8.960A6 6 0 0 1 18 9.600 4.200 4.200 0 0 1 17.500 18z"/>', cloudok: '<path d="M7 18a4.500 4.500 0 0 1-.6-8.960A6 6 0 0 1 18 9.600 4.200 4.200 0 0 1 17.500 18z"/><path d="m9.500 13 2 2 3.500-3.500"/>', cloudoff: '<path d="M7 18a4.500 4.500 0 0 1-.6-8.960A6 6 0 0 1 18 9.600 4.200 4.200 0 0 1 17.500 18z"/><path d="M3 3l18 18"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  zone: '<path d="M12 3c5 0 9 3.200 9 7.500S17 19 12 19 3 15 3 10.500 7 3 12 3z" stroke-dasharray="3 3"/><path d="M8 8h8M7 11h10M9 14h6"/>',
   more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
   brush: '<path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L11 15.8 8.2 13z"/><path d="M8 14c-2.2 0-4 1.8-4 4 0 1.5-1 2-2 2 1 1.3 2.6 2 4.5 2C9 22 11 20 11 17.5"/>',
   eraser: '<path d="m7 21-4.3-4.3a1 1 0 0 1 0-1.4l10-10a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L11 21z"/><path d="M22 21H7M5 11l9 9"/>',
@@ -103,6 +106,11 @@ export function promptBox(title, label, value, fn) {
   b.querySelector('#mOk').onclick = go; i.onkeydown = (e) => { if (e.key === 'Enter') go(); };
 }
 
+// cerrar una ventanita tocando el lienzo no debe dejar un punto dibujado
+export function swallow(e) {
+  if (!e.target.closest?.('#vp') || e.target.closest('button,.pcb')) return;
+  e.stopPropagation(); const f = (x) => x.stopPropagation(); addEventListener('touchstart', f, { capture: true, once: true }); setTimeout(() => removeEventListener('touchstart', f, true), 250);
+}
 // Menú desplegable junto a un botón
 export function menu(anchor, items) {
   closeMenu();
@@ -114,7 +122,7 @@ export function menu(anchor, items) {
   m.style.top = (r.bottom + mh + 8 > innerHeight ? Math.max(8, r.top - mh - 6) : r.bottom + 6) + 'px';
   m.addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (!b) return; closeMenu(); items[+b.dataset.i].run?.(); });
   setTimeout(() => addEventListener('pointerdown', outside, true), 0);
-  function outside(e) { if (!m.contains(e.target)) { closeMenu(); } }
+  function outside(e) { if (!m.contains(e.target)) { closeMenu(); swallow(e); } }
   m._off = () => removeEventListener('pointerdown', outside, true);
 }
 export function closeMenu() { const m = document.getElementById('menu'); if (m) { m._off?.(); m.remove(); } }
