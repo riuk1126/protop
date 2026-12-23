@@ -819,7 +819,7 @@ function setupOnce() {
   ['pFirst', 'pPrev', 'pNext', 'pLoop', 'pCine', 'pHide'].forEach((id, i) => ($(id).innerHTML = ico(['first', 'prev', 'next', 'loop', 'screen', 'down'][i])));
   $('eName').addEventListener('change', (e) => { P.name = e.target.value.trim() || 'Animación'; dirty(); });
   $('eName').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
-  $('eHome').innerHTML = logoSVG({ tile: true }); $('eHome').onclick = () => hooks.onHome?.();
+  $('eHome').innerHTML = logoSVG({ tile: false, mono: 'currentColor' }); $('eHome').onclick = () => hooks.onHome?.();
   $('eMenu').innerHTML = ico('menu'); $('eMenu').onclick = (e) => mainMenu(e.currentTarget);
   $('eExport').innerHTML = ico('share');
   $('eExport').onclick = () => { commitFloat(); stop(); openExport(api); };

@@ -37,9 +37,17 @@ export function celStart(L, i) { let s = 0; for (let k = 0; k < i; k++) s += L.c
 
 /* ---------- guardar y abrir ---------- */
 const blobOf = (c) => new Promise((r) => c.toBlob(r, 'image/png'));
+const BIG = 1920 * 1200; let probe = null;
 async function toCanvas(blob, w, h) {
   const c = mk(w, h); if (!blob) return c;
-  try { const b = await createImageBitmap(blob); c.getContext('2d').drawImage(b, 0, 0); b.close?.(); } catch (e) {}
+  try {
+    const b = await createImageBitmap(blob);
+    if (w * h > BIG) { // en 4K cada dibujo pesa 33 MB: los vacíos se dejan sin usar memoria
+      if (!probe || probe.canvas.width !== w || probe.canvas.height !== h) probe = mk(w, h).getContext('2d', { willReadFrequently: true });
+      probe.clearRect(0, 0, w, h); probe.drawImage(b, 0, 0); if (!new Uint32Array(probe.getImageData(0, 0, w, h).data.buffer).some((v) => v)) { b.close?.(); return c; }
+    }
+    c.getContext('2d').drawImage(b, 0, 0); b.close?.();
+  } catch (e) {}
   return c;
 }
 export function meta(P) {

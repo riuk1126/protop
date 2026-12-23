@@ -47,7 +47,7 @@ function bounceArt() {
 
 /* ============ inicio de sesión (cuenta RAIKI, la misma de ArkiPro) ============ */
 function showLogin(msg) {
-  show('login'); $('lgLogo').innerHTML = logoSVG({ tile: true }); $('lgArt').innerHTML = bounceArt();
+  show('login'); $('lgLogo').innerHTML = logoSVG({ tile: false, mono: 'currentColor' }); $('lgArt').innerHTML = bounceArt();
   const recent = auth.accounts().slice(0, 3);
   $('lgRecent').innerHTML = recent.map((a) => `<button type="button" data-e="${esc(a.email)}"><b>${esc((a.name || a.email)[0].toUpperCase())}</b>${esc(a.email)}</button>`).join('');
   $('lgRecent').onclick = (e) => { const b = e.target.closest('[data-e]'); if (b) { $('lgEmail').value = b.dataset.e; $('lgPass').focus(); } };
@@ -86,7 +86,7 @@ async function goHome() {
   document.body.classList.remove('focus', 'cine');
   $('toast').classList.remove('show');
   show('home');
-  $('hBrand').innerHTML = logoSVG({ tile: true });
+  $('hBrand').innerHTML = logoSVG({ tile: false, mono: 'currentColor' });
   homeView('open'); $('hSearch').value = '';
   await renderProjects();
   sync.setOpen(null); sync.kick(300);
@@ -214,7 +214,7 @@ function startEditor(P) {
 }
 const editorHooks = { onUpdate: () => (update ? updateBox() : checkUpdates(true)), onHome: () => goHome(), onNew: () => newProject(), onOpenFile: () => $('fProj').click(), onSettings: () => settings(), onHelp: () => help(), onTheme: () => toggleTheme() };
 
-const SIZES = [['HD', 1280, 720, 'Liviano y rápido en la tablet'], ['Full HD', 1920, 1080, 'Más detalle, usa más memoria'], ['Cuadrado', 1080, 1080, 'Instagram'], ['Vertical', 1080, 1920, 'TikTok, Reels, Shorts'], ['4:3 clásico', 1440, 1080, 'Como el papel de animación'], ['Pequeño', 960, 540, 'Muchísimos dibujos, muy rápido']];
+const SIZES = [['HD', 1280, 720, 'Liviano y rápido en la tablet'], ['Full HD', 1920, 1080, 'Más detalle, usa más memoria'], ['4K', 3840, 2160, 'Máximo detalle, ideal en la PC y para animaciones cortas'], ['Cuadrado', 1080, 1080, 'Instagram'], ['Vertical', 1080, 1920, 'TikTok, Reels, Shorts'], ['4:3 clásico', 1440, 1080, 'Como el papel de animación'], ['Pequeño', 960, 540, 'Muchísimos dibujos, muy rápido']];
 const inHome = () => !$('home').classList.contains('hide');
 async function newProject() {
   const used = new Set((await allProjects()).map((p) => p.name)); let num = 1; while (used.has('Animación ' + num)) num++;

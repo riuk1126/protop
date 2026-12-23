@@ -26,7 +26,7 @@ export function openExport(api, preset = 'video') {
     </div></div>
     <div class="bar hide" id="exBar"><i></i></div><p class="small mute" id="exMsg" style="margin-top:8px"></p>
     <div class="mbtns"><button data-close>Cerrar</button><button class="primary" id="exGo">${ico('share')}Exportar</button></div>`, { wide: true });
-  if (P.w * P.h > 2.2e6) b.querySelector('#exS').value = '0.5';
+  if (P.w * P.h > 2.2e6 && !window.VideoEncoder) b.querySelector('#exS').value = '0.5';
   const sync = () => { b.querySelectorAll('[data-f]').forEach((o) => o.classList.toggle('on', o.dataset.f === fmt)); b.querySelector('#exOpts').classList.toggle('hide', fmt === 'project'); b.querySelector('#exP').closest('label').classList.toggle('hide', fmt !== 'png' && fmt !== 'frame'); };
   b.querySelectorAll('[data-f]').forEach((o) => (o.onclick = () => { fmt = o.dataset.f; sync(); })); sync();
   const bar = b.querySelector('#exBar i'), msg = b.querySelector('#exMsg');
@@ -55,8 +55,31 @@ export function openExport(api, preset = 'video') {
 const base = (P) => (P.name || 'animacion').replace(/[^\w\- áéíóúñÁÉÍÓÚÑ]/g, '').trim().replace(/\s+/g, '-') || 'animacion';
 function canvasFor(P, s) { return mk(Math.max(2, Math.round(P.w * s / 2) * 2), Math.max(2, Math.round(P.h * s / 2) * 2)); }
 
+// Lienzos más grandes que Full HD: se codifica fotograma por fotograma, sin apuro, para que ninguno se pierda
+async function videoBig(api, a, z, scale, loops, prog) {
+  const P = api.P, c = canvasFor(P, scale), x = c.getContext('2d'), W = c.width, H = c.height; if (W * H <= 1920 * 1088 || !window.VideoEncoder) return null;
+  const base0 = { width: W, height: H, framerate: P.fps, bitrate: Math.min(6e7, Math.round(W * H * P.fps * 0.18)) }; let cfg = null;
+  for (const codec of ['avc1.640033', 'avc1.640034', 'avc1.4d0033', 'avc1.42e033']) { try { if ((await VideoEncoder.isConfigSupported({ codec, ...base0 })).supported) { cfg = { codec, ...base0, avc: { format: 'avc' } }; break; } } catch (e) {} }
+  if (!cfg) return null;
+  const { Muxer, ArrayBufferTarget } = await import('../vendor/mp4-muxer.min.js');
+  const target = new ArrayBufferTarget(), mux = new Muxer({ target, video: { codec: 'avc', width: W, height: H, frameRate: P.fps }, fastStart: 'in-memory' }); let err = null;
+  const enc = new VideoEncoder({ output: (k, m) => mux.addVideoChunk(k, m), error: (e) => (err = e) }); enc.configure(cfg);
+  const total = (z - a + 1) * loops, us = 1e6 / P.fps;
+  try {
+    for (let i = 0; i < total && !err; i++) {
+      api.composite(x, a + (i % (z - a + 1)), W, H, true);
+      if (P.paper === 'transparent') { x.globalCompositeOperation = 'destination-over'; x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over'; }
+      const f = new VideoFrame(c, { timestamp: Math.round(i * us), duration: Math.round(us) }); enc.encode(f, { keyFrame: i % (P.fps * 2) === 0 }); f.close();
+      while (enc.encodeQueueSize > 3 && !err) await sleep(5);
+      prog((i + 1) / total * 0.95, `Armando el video en ${W} × ${H}… fotograma ${i + 1} de ${total}`); await sleep(0);
+    }
+    if (!err) await enc.flush();
+  } catch (e) { err = err || e; }
+  if (err) { console.warn('video grande', err); try { enc.close(); } catch (e) {} return null; }
+  enc.close(); mux.finalize(); return { name: base(P) + '.mp4', blob: new Blob([target.buffer], { type: 'video/mp4' }) };
+}
 async function video(api, a, z, scale, loops, prog) {
-  const P = api.P;
+  const P = api.P; const big = await videoBig(api, a, z, scale, loops, prog); if (big) return big;
   if (!window.MediaRecorder) throw new Error('este equipo no puede grabar video; prueba GIF o PNG');
   const types = ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
   const type = types.find((t) => MediaRecorder.isTypeSupported(t)); if (!type) throw new Error('no hay formato de video disponible');
