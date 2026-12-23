@@ -1,7 +1,7 @@
 // Inicio con Fenso ya filmado (media/fenso-h.mp4 y fenso-v.mp4): el equipo solo reproduce, así va fluido en cualquier tableta.
 // Si el video no arranca, se dibuja en vivo con splash.js, que es de donde se filmó.
 import { mountSplash } from './splash.js';
-const KEY = 'protop-intro-fenso2', ALWAYS = 'protop-intro-completa', END = 12.55, CUT = 7.75, NAME = 9.1;
+const KEY = 'protop-intro-fenso2', ALWAYS = 'protop-intro-completa', END = 15.4, CUT = 7.75, NAME = 9.1;
 const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, put = (k, v) => { try { v ? localStorage.setItem(k, '1') : localStorage.removeItem(k); } catch (e) {} };
 export const introShort = () => !!get(KEY) && !get(ALWAYS);
 export const introDone = () => put(KEY, true);
