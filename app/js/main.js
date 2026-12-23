@@ -1,7 +1,7 @@
 // Arranque de Protop: pantalla de carga → inicio de sesión → proyectos → editor
 import { $, esc, ico, toast, modal, closeModal, confirmBox, promptBox, menu, sleep } from './ui.js';
 import { logoSVG } from './logo.js';
-import { mountSplash, introDone } from './splash.js';
+import { mountIntro, introDone, introAlways } from './intro.js';
 import { VERSION } from './version.js';
 import * as auth from './auth.js';
 import * as store from './store.js';
@@ -22,7 +22,7 @@ const show = (id) => ['login', 'home', 'editor'].forEach((s) => $(s).classList.t
 async function boot() {
   applyTheme(); applyLayout();
   // la escena de carga ocupa toda la pantalla; en la computadora empezó en su ventana y aquí solo se abre
-  const sp = $('splash'), scene = mountSplash(sp, VERSION), skip = () => { scene.skip(); setTimeout(() => (sp.dataset.skip = 1), 700); }; sp.onpointerdown = skip;
+  const sp = $('splash'), scene = mountIntro(sp, VERSION), skip = () => { scene.skip(); setTimeout(() => (sp.dataset.skip = 1), 700); }; sp.onpointerdown = skip;
   if (plat.desktop) { const link = (v) => { try { const o = JSON.parse(v || 'null'); if (o && Date.now() - o.began < 20000) { scene.sync(o); if (o.skip) skip(); } } catch (e) {} }; const o = localStorage.getItem('protop-splash'); try { if (o && Date.now() - JSON.parse(o).began < 2500) link(o); } catch (e) {} addEventListener('storage', (e) => { if (e.key === 'protop-splash') link(e.newValue); }); }
   const t0 = performance.now();
   await store.openStore(); store.persist();
@@ -257,14 +257,14 @@ function settings() {
     <section><h3>Cuenta RAIKI</h3><p>${esc(user?.name || '')}<br>${esc(user?.email || '')}</p>
     <div class="col"><button id="stName">${ico('user')}Cambiar nombre</button><button id="stPass">${ico('lock')}Cambiar contraseña</button><button id="stOut">${ico('logout')}Cerrar sesión</button></div></section>
     <section><h3>Actualizaciones</h3><p>Versión ${VERSION} · ${plat.where === 'desktop' ? 'Computadora' : plat.where === 'android' ? 'Tablet Android' : 'Navegador'}</p>
-    ${sw('stAuto', 'Buscar actualizaciones solo')}<div class="col"><button id="stUpd">${ico('refresh')}Buscar ahora</button></div></section></div>
+    ${sw('stAuto', 'Buscar actualizaciones solo')}${sw('stIntro', 'Al abrir, la historia completa de Fenso')}<div class="col"><button id="stUpd">${ico('refresh')}Buscar ahora</button></div></section></div>
     <div class="mbtns"><button class="primary" data-close>Listo</button></div>`, { wide: true });
   $('stC').value = String(S.curve); $('stPen').checked = S.penOnly; $('stMouse').checked = S.mouseSpeed; $('stRot').checked = S.twoFingerRotate; $('stTap').checked = S.twoTapUndo;
-  $('stH').value = String(S.shapeHold); $('stPro').checked = S.pro; $('stPalm').checked = S.autoPalm; $('stDark').checked = S.theme === 'dark'; $('stAuto').checked = S.autoUpdate;
+  $('stH').value = String(S.shapeHold); $('stPro').checked = S.pro; $('stPalm').checked = S.autoPalm; $('stDark').checked = S.theme === 'dark'; $('stAuto').checked = S.autoUpdate; $('stIntro').checked = introAlways();
   const bind = (id, fn) => ($(id).onchange = (e) => { fn(e.target); S.save(); syncTools?.(); });
   bind('stC', (t) => (S.curve = +t.value)); bind('stPen', (t) => (S.penOnly = t.checked)); bind('stMouse', (t) => (S.mouseSpeed = t.checked));
   bind('stRot', (t) => (S.twoFingerRotate = t.checked)); bind('stTap', (t) => (S.twoTapUndo = t.checked)); bind('stH', (t) => (S.shapeHold = +t.value));
-  bind('stDark', (t) => { S.theme = t.checked ? 'dark' : 'light'; applyTheme(); }); bind('stAuto', (t) => (S.autoUpdate = t.checked));
+  bind('stDark', (t) => { S.theme = t.checked ? 'dark' : 'light'; applyTheme(); }); bind('stAuto', (t) => (S.autoUpdate = t.checked)); bind('stIntro', (t) => introAlways(t.checked));
   bind('stPro', (t) => { S.pro = t.checked; applyLayout(); renderPanel(); setTimeout(fit, 60); }); bind('stPalm', (t) => (S.autoPalm = t.checked));
   const hand = () => document.querySelectorAll('[data-hand]').forEach((b) => { const on = !!+b.dataset.hand === !!S.lefty; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); hand();
   document.querySelectorAll('[data-hand]').forEach((b) => (b.onclick = () => { S.lefty = !!+b.dataset.hand; S.save(); applyLayout(); hand(); setTimeout(fit, 60); }));
