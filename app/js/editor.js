@@ -917,7 +917,7 @@ function mainMenu(a) {
   const G = [
     ['Proyecto', [['plus', 'Nuevo proyecto', () => hooks.onNew?.()], ['dup', 'Duplicar este', async () => { await saveNow(); await PR.duplicate(P.id, P.owner); toast('Copia creada en tus proyectos'); }], ['folder', 'Abrir archivo .protop', () => hooks.onOpenFile?.()], ['share', 'Guardar una copia .protop', () => openExport(api, 'project')]]],
     ['Traer', [['image', 'Fotos o dibujos', importImages], ['replace', 'Cambiar este dibujo por una imagen', replaceDrawing], ['video', 'Video para calcar', importVideo]]],
-    ['Ver', [['focus', 'Solo el lienzo', full], ['fit', 'Ajustar a la pantalla', fit], ['clock', T.timeOn ? 'Desactivar tiempo de los dibujos' : 'Activar tiempo de los dibujos', () => timeMode(!T.timeOn)], ['route', P.routeOff ? 'Mostrar la ruta' : P.routes?.length ? 'Ocultar la ruta' : 'Dibujar una ruta', () => (P.routes?.length ? showRoutes(P.routeOff) : routeMode())], ['mirror', view.m < 0 ? 'Quitar el espejo' : 'Espejo', mirror], ['rotate', 'Enderezar el lienzo', () => rotateTo(0)], ['target', 'Guías', () => guidesPop(a)], ['paper', 'Papel', () => paperPop(a)], ['swap', S.lefty ? 'Cambiar a modo diestro' : 'Cambiar a modo zurdo', () => { S.lefty = !S.lefty; S.save(); applyLayout(); setTimeout(fit, 40); toast(S.lefty ? 'Modo zurdo: herramientas a la derecha' : 'Modo diestro: herramientas a la izquierda'); }]]],
+    ['Ver', [['focus', 'Solo el lienzo', full], ['fit', 'Ajustar a la pantalla', fit], ['route', P.routeOff ? 'Mostrar la ruta' : P.routes?.length ? 'Ocultar la ruta' : 'Dibujar una ruta', () => (P.routes?.length ? showRoutes(P.routeOff) : routeMode())], ['mirror', view.m < 0 ? 'Quitar el espejo' : 'Espejo', mirror], ['rotate', 'Enderezar el lienzo', () => rotateTo(0)], ['target', 'Guías', () => guidesPop(a)], ['paper', 'Papel', () => paperPop(a)], ['swap', S.lefty ? 'Cambiar a modo diestro' : 'Cambiar a modo zurdo', () => { S.lefty = !S.lefty; S.save(); applyLayout(); setTimeout(fit, 40); toast(S.lefty ? 'Modo zurdo: herramientas a la derecha' : 'Modo diestro: herramientas a la izquierda'); }]]],
     ['Protop', [[dark ? 'sun' : 'moon', dark ? 'Tema claro' : 'Tema oscuro', () => hooks.onTheme?.()], ['gear', 'Ajustes', () => hooks.onSettings?.()], ['help', 'Ayuda', () => hooks.onHelp?.()], ['refresh', 'Buscar actualización', () => hooks.onUpdate?.()]]],
   ];
   const run = []; const p = pop(a, `<button class="mname" id="mmN"><b>${esc(P.name)}</b><small>${P.w} × ${P.h} · ${P.fps} fps · ${esc($('eMeta').textContent)}</small>${ico('text')}</button>` + G.map(([t, L]) => `<section><h3>${t}</h3>${L.map(([i, n, f]) => `<button data-r="${run.push(f) - 1}">${ico(i)}<span>${n}</span></button>`).join('')}</section>`).join(''), 'mainmenu');
@@ -931,7 +931,6 @@ function buildToolbar() {
   $('tFit').innerHTML = '<span id="tZoomPct">100%</span>';
   $('tRotSel').innerHTML = Array.from({ length: 24 }, (_, i) => (i - 12) * 15).map((a) => `<option value="${a}">${a}°</option>`).join('');
   $('tFocus').onclick = toggleFocus;
-  set('tTime', 'clock'); $('tTime').onclick = () => timeMode(!T.timeOn); syncTime();
   set('tRoute', 'route'); $('tRoute').onclick = routeMode;
   $('tUndo').onclick = undo; $('tRedo').onclick = redo;
   $('tStraight').onclick = () => { T.straight = !T.straight; saveT(); syncTools(); };
@@ -1249,10 +1248,7 @@ function holdIdx(idx, h, key) {
   if (c) P.frame = PR.celStart(L0, c.i); refresh(); dirty(); // seguimos en el mismo dibujo aunque cambie su lugar en el tiempo
 }
 function openTime(cel) { tEdit = cel; tAll = false; tKey++; renderPanel(); }
-// modo Tiempo activado: el control queda abierto y sigue al dibujo en el que estás
-function timeMode(on) { T.timeOn = on; saveT(); tEdit = null; tAll = false; tKey++; if (on && S.pro && T.panel !== 'cards') setPanel('cards'); syncTime(); renderPanel(); toast(on ? 'Tiempo activado: usa − y + en cada dibujo' : 'Tiempo desactivado', 1500); }
-function syncTime() { const b = $('tTime'); b.classList.toggle('on', !!T.timeOn); b.setAttribute('aria-pressed', !!T.timeOn); }
-function closeTime() { if (!tEdit || (T.timeOn && !playing)) return; tEdit = null; renderPanel(); }
+function closeTime() { if (!tEdit) return; tEdit = null; renderPanel(); }
 function stepTime(d) { if (!tEdit) return; const L = AL(), i = L.cels.indexOf(tEdit); if (i >= 0) holdIdx(tAll ? L.cels.map((_, k) => k) : [i], tEdit.hold + d, 't' + tKey); }
 function allTime() {
   const L = AL(); tAll = !tAll; tKey++; if (!tAll) return renderPanel(); const h = tEdit.hold, n = L.cels.length;
@@ -1403,7 +1399,7 @@ export function renderPanel() {
   renderCards(body);
 }
 function markPanel(seen) {
-  const c = cur(); if (T.timeOn && !playing && !selMode && c && document.querySelector('#cards') && c.cel !== tEdit) return renderPanel(); if (tEdit && c?.cel !== tEdit) { tEdit = null; return renderPanel(); }
+  const c = cur(); if (tEdit && c?.cel !== tEdit) { tEdit = null; return renderPanel(); }
   document.querySelectorAll('.card').forEach((el) => {
     const on = !!c && +el.dataset.i === c.i; if (on !== el.classList.contains('cur')) el.classList.toggle('cur', on);
     if (on) { el.style.setProperty('--k', P.frame - c.start); if (playing || seen) keepSeen(el); }
@@ -1420,7 +1416,7 @@ function paintHold(el, h) { el.style.width = cardW(h) + 'px'; el.style.setProper
 const TW = 222; // ancho de la tarjeta mientras se ajusta su tiempo; el alto no cambia
 const hed = (cel, i) => `<div class="hed"><button data-h="-1" aria-label="Menos tiempo" ${cel.hold <= 1 ? 'disabled' : ''}>${ico('minus')}</button><span aria-live="polite"><b>${cel.hold}</b><small>fot.</small></span><button data-h="1" aria-label="Más tiempo">${ico('plus')}</button><button data-all class="${tAll ? 'on' : ''}" aria-pressed="${tAll}" title="Poner este tiempo a todos los dibujos">Todos</button><button data-more title="Más opciones del dibujo" aria-label="Más opciones del dibujo ${i + 1}">${ico('more')}</button></div>`;
 function renderCards(body) {
-  const L = AL(); const c = cur(); if (tEdit && (selMode || playing || c?.cel !== tEdit)) tEdit = null; if (!tEdit) { tAll = false; if (T.timeOn && !selMode && !playing && c) { tEdit = c.cel; tKey++; } }
+  const L = AL(); const c = cur(); if (tEdit && (selMode || playing || c?.cel !== tEdit)) tEdit = null; if (!tEdit) tAll = false;
   const sc = body.querySelector('.cards')?.scrollLeft || 0;
   body.innerHTML = `<div class="cards" id="cards">${L.cels.map((cel, i) => `<div class="card ${c && c.i === i ? 'cur' : ''} ${sel.has(cel) ? 'sel' : ''} ${tEdit === cel ? 'ted' : ''}" data-i="${i}" style="width:${tEdit === cel ? Math.max(TW, cardW(cel.hold)) : cardW(cel.hold)}px;--n:${cel.hold};--k:${c && c.i === i ? P.frame - c.start : 0}">
       <div class="cth"><span data-th="${i}"></span><span class="num" ${cel.label ? `style="background:${cel.label};color:#fff"` : ''}>${i + 1}</span></div>
@@ -1497,7 +1493,7 @@ function reorder(idx, at) {
 function cardMenu(i) {
   stop(); commitFloat(); if (selMode && !sel.has(AL().cels[i])) sel.add(AL().cels[i]); goCel(i); refresh({ noPanel: true }); markPanel(); // sin redibujar las tarjetas: el dedo sigue encima
   const a = document.querySelector(`.card[data-i="${i}"]`); if (!a) return; const n = selIdx().length, N = AL().cels.length, cel = AL().cels[i];
-  const A = [['clock', T.timeOn ? 'Desactivar tiempo' : 'Activar tiempo', () => timeMode(!T.timeOn)], ['dup', 'Duplicar', duplicateCel], ['blank', 'En blanco después', insertBlank], ['prev', 'Mover antes', () => moveCel(-1), i === 0], ['next', 'Mover después', () => moveCel(1), i >= N - 1],
+  const A = [['dup', 'Duplicar', duplicateCel], ['blank', 'En blanco después', insertBlank], ['prev', 'Mover antes', () => moveCel(-1), i === 0], ['next', 'Mover después', () => moveCel(1), i >= N - 1],
     ['copy', 'Copiar', copyCels], ['paste', 'Pegar después', pasteCels, !clip], ['select', 'Elegir varios', () => { selMode = true; tKey++; sel = new Set([cel]); renderPanel(); }], ['tag', 'Etiqueta', () => labelCels(document.querySelector('.card.cur') || $('bottom'))],
     ['replace', 'Cambiar por imagen', replaceDrawing], ['sort', n > 1 ? 'Invertir los elegidos' : 'Invertir todo', reverseCels], ['clear', 'Limpiar', clearDrawing], ['trash', n > 1 ? `Borrar los ${n}` : 'Borrar', deleteCels, false, 1]];
   const p = pop(a, `<h3>${n > 1 ? n + ' dibujos elegidos' : 'Dibujo ' + (i + 1)}</h3><div class="ctime"><button data-d="-1" aria-label="Menos tiempo">${ico('minus')}</button><span><b></b><small></small></span><button data-d="1" aria-label="Más tiempo">${ico('plus')}</button></div>

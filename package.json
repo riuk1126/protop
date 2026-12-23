@@ -1,13 +1,13 @@
 {
   "name": "protop",
   "productName": "Protop",
-  "version": "4.7.0",
+  "version": "4.7.1",
   "description": "Estudio de animación cuadro a cuadro: dibuja, dale tiempo y mira tus dibujos moverse.",
   "main": "desktop/main.js",
   "author": { "name": "Mayckol Mori · Arquizo", "email": "mayckol@arquizo.com" },
   "license": "UNLICENSED",
   "private": true,
-  "protop": { "minShell": "1.0.0", "notes": "Ruta del movimiento: dibuja en rojo la línea por donde va a pasar tu personaje y mira dónde cae cada dibujo." },
+  "protop": { "minShell": "1.0.0", "notes": "Se quitó el botón del reloj: el tiempo se cambia tocando el dibujo de abajo." },
   "scripts": {
     "start": "electron .",
     "version-js": "node scripts/version.js",

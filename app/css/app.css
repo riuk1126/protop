@@ -462,7 +462,7 @@ body.cine #vp{background:#000}
 .isl .hed [data-all]{width:56px;font-size:13px;margin:5px 0;border-radius:8px;background:var(--panel)}.isl .hed [data-all].on{background:var(--blue);color:var(--on)}
 .isl .hed [data-more]{width:32px;color:var(--mute)}
 .pkt{display:flex;align-items:center;background:var(--bg);border-radius:9px;margin:0 4px}.pkt b{min-width:46px;text-align:center;padding:0!important}.pkt button{width:34px;padding:0}.pkt.off{opacity:.4;pointer-events:none}
-#tTime.on,#tRoute.on{background:var(--blue);color:var(--on)}
+#tRoute.on{background:var(--blue);color:var(--on)}
 #tRoute.has{color:#ff5a6e}
 /* barra de la ruta */
 .rbar{align-items:center;white-space:nowrap;max-width:calc(100% - 130px);overflow-x:auto;scrollbar-width:none}
