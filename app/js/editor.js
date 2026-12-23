@@ -7,6 +7,7 @@ import { customBrushes, deleteBrush, importBrushFile, saveBrushes, onBrushes } f
 import { brushEditor } from './brushedit.js';
 import { regions, readColors, matchColors } from './paint.js';
 import { colorPanel } from './color.js';
+import { dilate, barFrom, contained, shrink, nearFree, fillZone, zoneImage } from './fill.js';
 import * as PR from './project.js';
 import * as CL from './cels.js';
 import { S, applyLayout } from './settings.js';
@@ -51,7 +52,7 @@ const opOf = () => T.ops[T.brush] ?? brush().op;
 /* ============ abrir ============ */
 export function openEditor(project, h) {
   P = project; hooks = h || {}; unsaved = false;
-  VK = P.w * P.h > CL.BIG ? 0.5 : 1; baseC = null;
+  VK = P.w * P.h > CL.BIG ? 0.5 : 1; baseC = null; layKey = onKey = ''; tints.clear();
   undoS.length = 0; redoS.length = 0; thumbs.clear(); sel = new Set(); selMode = false; float = null; lasso = null;
   [cPaper, cOnion, cBelow, cStroke, cAbove, cPlay, cOver] = ['cPaper', 'cOnion', 'cBelow', 'cStroke', 'cAbove', 'cPlay', 'cOver'].map($);
   celHost = $('celHost'); sctx = cStroke.getContext('2d');
@@ -65,7 +66,7 @@ export function openEditor(project, h) {
   setPanel(T.panel);
   renderPaper(); refresh(); $('editor').style.setProperty('--bh', $('bottom').offsetHeight + 'px'); requestAnimationFrame(fit); updUndo(); setSaved('Guardado');
 }
-export async function closeEditor() { if (stroke) endStroke(); stop(); commitFloat(); clearTimeout(saveTimer); while (saving) await sleep(30); await saveNow(); undoS.length = redoS.length = 0; baseC = null; CL.pin([]); }
+export async function closeEditor() { if (stroke) endStroke(); stop(); commitFloat(); clearTimeout(saveTimer); while (saving) await sleep(30); await saveNow(); undoS.length = redoS.length = 0; baseC = null; tints.clear(); CL.pin([]); }
 
 /* ============ guardado ============ */
 function setSaved(t) { $('eMeta').textContent = t; $('eMeta').title = `${P.w} × ${P.h} px · ${P.fps} fps`; }
@@ -124,41 +125,45 @@ function compositeIdx(x, i, w, h) { // miniatura de un dibujo con todas sus etap
 function renderLayers() {
   const b = cBelow.getContext('2d'), a = cAbove.getContext('2d'), bw = cBelow.width, bh = cBelow.height; let nb = 0, na = 0;
   CL.pin(P.layers.map((L) => PR.celAt(L, P.frame)?.cel).filter(Boolean));
-  b.clearRect(0, 0, bw, bh); a.clearRect(0, 0, bw, bh);
+  // si los otros pasos no cambiaron, no se vuelven a dibujar
+  const key = P.id + bw + P.al + P.layers.map((L, i) => { if (i === P.al) return ''; const c = PR.celAt(L, P.frame); return screenOp(L, i) + (c ? c.cel.id + c.cel.v : '-'); }).join('|'), same = key === layKey; layKey = key;
+  if (!same) { b.clearRect(0, 0, bw, bh); a.clearRect(0, 0, bw, bh);
   P.layers.forEach((L, i) => {
     if (i === P.al) return; const op = screenOp(L, i); if (!op) return; const c = PR.celAt(L, P.frame), im = c && c.cel.view(bw); if (!im) return;
     const x = i < P.al ? (nb++, b) : (na++, a); x.globalAlpha = op; x.drawImage(im, 0, 0, bw, bh); x.globalAlpha = 1;
   });
-  cBelow.style.display = nb ? '' : 'none'; cAbove.style.display = na ? '' : 'none'; // una capa vacía no gasta nada en pantalla
+  cBelow.style.display = nb ? '' : 'none'; cAbove.style.display = na ? '' : 'none'; } // una capa vacía no gasta nada en pantalla
   const c = curCel();
   if (celHost.firstChild !== (c?.c || null)) celHost.replaceChildren(...(c ? [c.c] : []));
   celHost.style.opacity = AL().opacity; celHost.style.visibility = AL().visible ? 'visible' : 'hidden';
   renderStageBar();
 }
+let layKey = '', onKey = ''; const tints = new Map(); // dibujos ya teñidos para el papel cebolla
 function renderOnion() {
-  const x = cOnion.getContext('2d'), ow = cOnion.width, oh = cOnion.height; x.clearRect(0, 0, ow, oh); cOnion.style.display = 'none';
-  if (!T.onion.on || playing) return;
+  const x = cOnion.getContext('2d'), ow = cOnion.width, oh = cOnion.height;
+  if (!T.onion.on || playing) { onKey = ''; cOnion.style.display = 'none'; return; }
   const L = AL(); const here = cur(); let idx = here ? here.i : L.cels.length;
-  const tmp = tint(); const t = tmp.getContext('2d');
-  const draw = (cel, color, op) => {
-    const im = cel.view(ow); if (!im) return; cOnion.style.display = '';
-    t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, ow, oh); t.drawImage(im, 0, 0, ow, oh);
-    t.globalCompositeOperation = 'source-in'; t.fillStyle = color; t.fillRect(0, 0, ow, oh);
-    x.globalAlpha = op / 100; x.drawImage(tmp, 0, 0);
-  };
+  const todo = [], draw = (cel, color, op) => { if (cel.blank !== true) todo.push([cel, color, op]); };
   const N = L.cels.length;
   for (let k = 5; k >= 1; k--) {
     if (T.onion.prevOn[k - 1]) { let j = idx - k; if (T.wrap) j = (j + N) % N; const c = L.cels[j]; if (c && j !== idx) draw(c, '#FF405F', T.onion.prev[k - 1]); }
     if (T.onion.nextOn[k - 1] && here) { let j = idx + k; if (T.wrap) j = j % N; const c = L.cels[j]; if (c && j !== idx) draw(c, '#0fae5f', T.onion.next[k - 1]); }
   }
+  const key = P.id + ow + todo.map(([c, col, op]) => c.id + c.v + col + op).join('|'); if (key === onKey) return; onKey = key;
+  x.globalAlpha = 1; x.clearRect(0, 0, ow, oh); cOnion.style.display = todo.length ? '' : 'none';
+  for (const [cel, col, op] of todo) { const im = tinted(cel, col, ow, oh); if (im) { x.globalAlpha = op / 100; x.drawImage(im, 0, 0); } }
   x.globalAlpha = 1;
 }
-let tintC = null;
-function tint() { const w = cOnion.width, h = cOnion.height; if (!tintC || tintC.width !== w || tintC.height !== h) tintC = mk(w, h); return tintC; }
+function tinted(cel, col, w, h) {
+  const k = cel.id + cel.v + col + w; let c = tints.get(k); if (c) { tints.delete(k); tints.set(k, c); return c; }
+  const im = cel.view(w); if (!im) return null; const max = w * h > 1.5e6 ? 6 : 12;
+  if (tints.size >= max) { const o = tints.keys().next().value; c = tints.get(o); tints.delete(o); if (c.width !== w || c.height !== h) c = null; } if (!c) c = mk(w, h);
+  const t = c.getContext('2d'); t.globalCompositeOperation = 'copy'; t.drawImage(im, 0, 0, w, h); t.globalCompositeOperation = 'source-in'; t.fillStyle = col; t.fillRect(0, 0, w, h); tints.set(k, c); return c;
+}
 
 export function refresh(opts = {}) {
   P.frame = clamp(P.frame, 0, len() + 50);
-  renderLayers(); renderOnion(); renderOverlay(); counters();
+  renderLayers(); renderOnion(); renderOverlay(); counters(); warmFill();
   if (!opts.noPanel) renderPanel();
 }
 const secs = (f) => (f / P.fps).toLocaleString('es-PE', { minimumFractionDigits: 1, maximumFractionDigits: f / P.fps < 1 ? 2 : 1 }) + ' s';
@@ -590,28 +595,42 @@ function fillAt(w) {
 // Sin capas: el bote mira las líneas (Línea y, si quieres, Boceto) y pinta en Color, por debajo de la línea
 function fillStage(w) {
   const W = P.w, H = P.h; let sx = Math.floor(w.x), sy = Math.floor(w.y); if (sx < 0 || sy < 0 || sx >= W || sy >= H) return;
-  const col = stageCel('color'); if (!col) return; const bar = lineBar(cur().i);
+  const col = stageCel('color'); if (!col) return; const LN = lines(cur().i), bar = LN.bar;
   if (bar[sy * W + sx]) { // cayó sobre la línea: busca la zona más cercana
     let best = null; const m = Math.ceil(10 / Math.min(1, view.s)); for (let dy = -m; dy <= m; dy++) for (let dx = -m; dx <= m; dx++) { const x = sx + dx, y = sy + dy; if (x < 0 || y < 0 || x >= W || y >= H || bar[y * W + x]) continue; const d = dx * dx + dy * dy; if (!best || d < best[0]) best = [d, x, y]; }
     if (!best) return toast('Toca dentro de una zona, no sobre la línea'); [, sx, sy] = best;
   }
-  const gap = T.fillGap | 0; let barG = gap > 0 ? dilate(bar, W, H, gap) : bar; if (barG[sy * W + sx]) barG = bar;
-  const mask = floodRegion(barG, W, H, sx, sy);
-  // la zona real (sin pasar al otro lado de la línea) + debajo de la línea, para que no queden bordes blancos
-  if (gap > 0) { const reg2 = floodRegion(bar, W, H, sx, sy), near = dilate(mask, W, H, gap + 1); for (let k = 0; k < W * H; k++) if (reg2[k] && near[k]) mask[k] = 1; }
-  const under = dilate(mask, W, H, 2); for (let k = 0; k < W * H; k++) if (under[k] && bar[k]) mask[k] = 1;
-  const x = col.c.getContext('2d'), img = CL.pixels(col.c), d = img.data;
-  const hex = T.color.replace('#', ''); const fc = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)); const fa = (T.fillOp ?? 100) / 100;
-  let n = 0, bx0 = W, by0 = H, bx1 = 0, by1 = 0;
-  for (let k = 0, j = 0; k < W * H; k++, j += 4) { if (!mask[k]) continue; n++; const px = k % W, py = (k / W) | 0; if (px < bx0) bx0 = px; if (px > bx1) bx1 = px; if (py < by0) by0 = py; if (py > by1) by1 = py; const ba = d[j + 3] / 255, na = fa + ba * (1 - fa); for (let c = 0; c < 3; c++) d[j + c] = (fc[c] * fa + d[j + c] * ba * (1 - fa)) / (na || 1); d[j + 3] = na * 255; }
-  if (!n) return; const R = { x: bx0, y: by0, w: bx1 - bx0 + 1, h: by1 - by0 + 1 };
-  pushPx(col, R); x.putImageData(img, 0, 0, R.x, R.y, R.w, R.h); touched(col); refresh({ noPanel: true });
+  // Si la pintura se escapa por un hueco hasta el borde de la hoja, se prueba cerrando huecos cada vez más grandes
+  let g = gapBase(), k = nearFree(bar, LN.at(g), W, H, sx, sy, g + 1), shut = false;
+  if (g > 0 && (k < 0 || !contained(LN.at(g), W, H, k))) for (const q of gapMore()) { // se busca en chico y se pinta en grande
+    const S = LN.small(), n = Math.max(1, Math.round(q / S.f)), D = LN.smallAt(n), x = (sx / S.f) | 0, y = (sy / S.f) | 0, i = nearFree(S.b, D, S.w, S.h, x, y, n + 1);
+    if (i < 0) break; if (contained(D, S.w, S.h, i) <= n * n * 6) continue;
+    const j = nearFree(bar, LN.at(q), W, H, sx, sy, q + 1); if (j >= 0 && contained(LN.at(q), W, H, j)) { g = q; k = j; shut = true; break; }
+  }
+  if (k >= 0) { sx = k % W; sy = (k / W) | 0; } else g = 0;
+  const Z = fillZone(bar, LN.at(g), W, H, sx, sy, g), hex = T.color.replace('#', '');
+  const t = mk(Z.w, Z.h); t.getContext('2d').putImageData(zoneImage(Z, W, [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16))), 0, 0);
+  pushPx(col, Z); const x = col.c.getContext('2d'); x.save(); x.globalAlpha = (T.fillOp ?? 100) / 100; x.drawImage(t, Z.x, Z.y); x.restore();
+  T.recent = [T.color, ...T.recent.filter((c) => c !== T.color)].slice(0, 10); saveT(); touched(col); renderLayers(); if (shut) toast('Cerré un huequito en la línea para que no se escape el color', 1600);
 }
+// huecos que se cierran, según el tamaño de la hoja: lo mismo en HD que en 4K
+const gapBase = () => Math.round((T.fillGap | 0) * Math.max(1, Math.min(P.w, P.h) / 720));
+const gapMore = () => { const u = Math.max(1, Math.min(P.w, P.h) / 720), b = gapBase(); return [4, 7, 11, 16].map((n) => Math.round(n * u)).filter((n) => n > b); };
+// Las líneas del dibujo se leen una sola vez y se recuerdan hasta que cambien: así el bote responde al instante
+let LB = { k: '' };
+function lines(i) {
+  const v = (k) => { const c = stageLayer(k).cels[i]; return c ? c.id + c.v : '-'; }, k = [P.id, i, v('linea'), v('boceto'), T.fillSketch, T.fillTol, T.fillGap].join('|');
+  if (LB.k !== k) { const bar = lineBar(i); const m = new Map(), ms = new Map(), w = P.w, h = P.h; let S = null; LB = { k, bar, at: (g) => { if (g <= 0) return bar; let b = m.get(g); if (!b) m.set(g, b = dilate(bar, w, h, g)); return b; }, small: () => { if (!S) { const f = Math.max(1, Math.floor(Math.min(w, h) / 700)); S = f > 1 ? { ...shrink(bar, w, h, f), f } : { b: bar, w, h, f }; } return S; }, smallAt: (n) => { const S = LB.small(); let b = ms.get(n); if (!b) ms.set(n, b = dilate(S.b, S.w, S.h, n)); return b; } }; } return LB;
+}
+let warmT = 0; // se adelanta apenas eliges el bote o empiezas a arrastrar el color
+function warmFill(now) { clearTimeout(warmT); const go = () => { if (P && isEt() && !stroke && !playing && !float && cur() && stageLayer('color').cels[cur().i]) { const L = lines(cur().i); L.at(gapBase()); const f = L.small().f; for (const q of gapMore()) L.smallAt(Math.max(1, Math.round(q / f))); } }; if (now) warmT = setTimeout(go, 0); else if (T.tool === 'fill') warmT = setTimeout(go, 180); }
+
 // líneas del dibujo i que sirven de borde para el color
 function lineBar(i) {
-  const W = P.w, H = P.h, bx = mk(W, H).getContext('2d', { willReadFrequently: true }); const ln = stageLayer('linea').cels[i], sk = stageLayer('boceto').cels[i]; const hasLn = ln && !isBlankQuick(ln);
-  if (hasLn) bx.drawImage(ln.c, 0, 0); if (sk && (T.fillSketch || !hasLn)) bx.drawImage(sk.c, 0, 0);
-  const d = bx.getImageData(0, 0, W, H).data, lim = 18 + T.fillTol * 0.6, bar = new Uint8Array(W * H); for (let k = 0, j = 3; k < W * H; k++, j += 4) if (d[j] > lim) bar[k] = 1; return bar;
+  const W = P.w, H = P.h, ln = stageLayer('linea').cels[i], sk = stageLayer('boceto').cels[i], lim = 18 + T.fillTol * 0.6;
+  const read = (c) => barFrom(CL.pixels(c.c), lim), L = ln && ln.blank !== true ? read(ln) : null, hasLn = !!L && L.indexOf(1) >= 0;
+  if (!sk || sk.blank === true || (hasLn && !T.fillSketch)) return L || new Uint8Array(W * H);
+  const K = read(sk); if (hasLn) for (let k = L.indexOf(1); k >= 0; k = L.indexOf(1, k + 1)) K[k] = 1; return K;
 }
 /* ---------- pintar los demás dibujos con los colores de este ---------- */
 // ¿tiene líneas el dibujo i?
@@ -627,7 +646,7 @@ function paintOthersBox() {
     <div class="mbtns"><button data-close>Cancelar</button><button class="primary" id="poGo">${ico('fill')}Pintar</button></div>`);
   b.querySelector('#poGo').onclick = async () => {
     const all = $('poW').value === 'all', rep = $('poR').checked, src = c.i; const list = []; for (let i = src + 1; i < N; i++) list.push(i); if (all) for (let i = src - 1; i >= 0; i--) list.push(i);
-    b.querySelector('#poGo').disabled = true; b.querySelector('#poB').classList.remove('hide'); const W = P.w, H = P.h, gap = Math.max(1, T.fillGap | 0); stop(); commitFloat(); const made = []; let doubt = [];
+    b.querySelector('#poGo').disabled = true; b.querySelector('#poB').classList.remove('hide'); const W = P.w, H = P.h, gap = Math.max(1, gapBase()); stop(); commitFloat(); const made = []; let doubt = [];
     const load = (i, g = gap) => { const bar = lineBar(i); return { gap: g,  bar, G: regions(dilate(bar, W, H, g), W, H) }; };
     const px = (cel) => CL.pixels(cel.c).data;
     const first = load(src); readColors(first.G, px(CO.cels[src])); const need = first.G.R.filter((r) => r && r.col).length; let prev = first;
@@ -659,7 +678,7 @@ function dragColor(el) {
   el.addEventListener('click', (e) => { if (performance.now() - dropT < 350) { e.stopImmediatePropagation(); e.preventDefault(); } }, true); // soltar el color no abre la paleta
   el.addEventListener('pointerdown', (e) => { if (e.button) return; d = { x: e.clientX, y: e.clientY }; el.setPointerCapture(e.pointerId); });
   el.addEventListener('pointermove', (e) => {
-    if (!d) return; if (!g) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 10) return; g = document.createElement('div'); g.className = 'cdrop'; g.style.background = T.color; document.body.append(g); document.getElementById('popx')?.remove(); }
+    if (!d) return; if (!g) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 10) return; warmFill(1); g = document.createElement('div'); g.className = 'cdrop'; g.style.background = T.color; document.body.append(g); document.getElementById('popx')?.remove(); }
     g.style.left = e.clientX + 'px'; g.style.top = e.clientY + 'px';
   });
   const end = (e) => { const was = g; d = null; g?.remove(); g = null; if (!was) return; dropT = performance.now();
@@ -687,13 +706,6 @@ function lassoFill(pts) {
   const cel = isEt() ? stageCel('color') : ensureCel(); if (!cel) return;
   pushPx(cel); const x = cel.c.getContext('2d'); const p2 = new Path2D(); pts.forEach((p, i) => (i ? p2.lineTo(p.x, p.y) : p2.moveTo(p.x, p.y))); p2.closePath();
   x.save(); x.globalAlpha = (T.fillOp ?? 100) / 100; x.fillStyle = T.color; x.fill(p2); x.restore(); touched(cel); refresh({ noPanel: true });
-}
-function dilate(m, W, H, r) {
-  if (r <= 0) return m;
-  const a = new Uint8Array(W * H), b = new Uint8Array(W * H);
-  for (let y = 0; y < H; y++) { let last = -1e9; for (let x = 0; x < W; x++) { if (m[y * W + x]) last = x; if (x - last <= r) a[y * W + x] = 1; } last = 1e9; for (let x = W - 1; x >= 0; x--) { if (m[y * W + x]) last = x; if (last - x <= r) a[y * W + x] = 1; } }
-  for (let x = 0; x < W; x++) { let last = -1e9; for (let y = 0; y < H; y++) { if (a[y * W + x]) last = y; if (y - last <= r) b[y * W + x] = 1; } last = 1e9; for (let y = H - 1; y >= 0; y--) { if (a[y * W + x]) last = y; if (last - y <= r) b[y * W + x] = 1; } }
-  return b;
 }
 function pickAt(w) {
   const x0 = Math.floor(w.x), y0 = Math.floor(w.y); if (x0 < 0 || y0 < 0 || x0 >= P.w || y0 >= P.h) return;
@@ -913,7 +925,7 @@ function nameTip(b, n) {
 }
 export function setTool(t) {
   if (t !== 'transform' && t !== 'lasso' && t !== 'text') commitFloat();
-  T.tool = t; saveT(); syncTools();
+  T.tool = t; saveT(); syncTools(); if (t === 'fill') warmFill(1);
   if (t === 'transform') startTransform();
   vp().style.cursor = t === 'pan' ? 'grab' : t === 'zoom' ? 'zoom-in' : t === 'picker' ? 'copy' : 'crosshair';
 }
