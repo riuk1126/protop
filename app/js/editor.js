@@ -54,7 +54,7 @@ const opOf = () => T.ops[T.brush] ?? brush().op;
 export function openEditor(project, h) {
   P = project; hooks = h || {}; unsaved = false;
   VK = P.w * P.h > CL.BIG ? 0.5 : 1; baseC = null; layKey = onKey = ''; tints.clear();
-  undoS.length = 0; redoS.length = 0; thumbs.clear(); sel = new Set(); selMode = false; tEdit = null; float = null; lasso = null; route = null; routeId = null; if (T.tool === 'route') T.tool = 'brush';
+  undoS.length = 0; redoS.length = 0; thumbs.clear(); sel = new Set(); selMode = false; tEdit = null; float = null; lasso = null; route = null; routeId = null; rEdit = false; rDrag = null; if (T.tool === 'route') T.tool = 'brush';
   [cPaper, cOnion, cBelow, cStroke, cAbove, cPlay, cOver] = ['cPaper', 'cOnion', 'cBelow', 'cStroke', 'cAbove', 'cPlay', 'cOver'].map($);
   celHost = $('celHost'); sctx = cStroke.getContext('2d');
   cStroke.width = P.w; cStroke.height = P.h; for (const c of [cPaper, cOnion, cBelow, cAbove]) { c.width = Math.round(P.w * VK); c.height = Math.round(P.h * VK); }
@@ -244,7 +244,7 @@ function renderOverlay() {
     if (G.center) { x.strokeStyle = '#0a9e78aa'; const cx = P.w / 2, cy = P.h / 2, r = Math.min(P.w, P.h) * 0.03; x.beginPath(); x.moveTo(cx - r * 2, cy); x.lineTo(cx + r * 2, cy); x.moveTo(cx, cy - r * 2); x.lineTo(cx, cy + r * 2); x.stroke(); x.beginPath(); x.arc(cx, cy, r, 0, 6.28); x.stroke(); }
     if (G.pegs) { x.fillStyle = '#0a9e7855'; const cx = P.w / 2, ph = P.h * 0.025, pw = P.w * 0.05; x.beginPath(); x.arc(cx, ph * 1.5, ph * 0.7, 0, 6.28); x.fill(); x.beginPath(); x.roundRect?.(cx - pw * 3, ph, pw, ph, ph / 2); x.roundRect?.(cx + pw * 2, ph, pw, ph, ph / 2); x.fill(); }
   }
-  if (!playing && !P.routeOff && P.routes?.length) { const c = cur(); for (const r of P.routes) RT.drawRoute(x, r, px, c ? c.i : -1, { on: T.tool === 'route' && r.id === routeId, m: view.m, rot: a }); }
+  if (!playing && !P.routeOff && P.routes?.length) { const c = cur(); for (const r of P.routes) RT.drawRoute(x, r, px, c ? c.i : -1, { on: T.tool === 'route' && r.id === routeId, dim: T.tool !== 'route' || (rEdit && r.id !== routeId), m: view.m, rot: a }); if (rEdit && T.tool === 'route') { const r = P.routes.find((q) => q.id === routeId); if (r) RT.drawKnobs(x, r, px, rDrag?.i); } }
   if (route) RT.drawRaw(x, route.pts, px);
   if (lasso && lasso.pts.length > 1) {
     x.lineWidth = 1.5 * px; x.setLineDash([5 * px, 4 * px]); x.strokeStyle = '#0a9e78';
@@ -291,7 +291,14 @@ function applyEntry(e, to) {
   refresh(); dirty(); updUndo();
 }
 /* ============ ruta del movimiento ============ */
-let route = null, routeId = null; // trazo en curso y ruta elegida
+let route = null, routeId = null, rEdit = false, rDrag = null; // trazo en curso, ruta elegida, si se edita y punto que se mueve
+function grabRoute(e, w) { // editar: se toma el punto más cercano (o la línea misma) y se arrastra
+  const L = P.routes || [], r = L.find((q) => q.id === routeId); if (!r) return; const lim = 34 / view.s, K = RT.knobs(r), on = RT.distTo(r, w) < lim * 0.7; let i = -1, d = on ? Infinity : lim;
+  K.forEach((k, j) => { const h = Math.hypot(k[0] - w.x, k[1] - w.y); if (h < d) { d = h; i = j; } });
+  if (i < 0) { let b = null, m = lim; for (const q of L) { const k = RT.distTo(q, w); if (k < m) { m = k; b = q; } } if (b) { routeId = b.id; paintRoute(); renderOverlay(); } return; }
+  rDrag = { id: e.pointerId, touch: e.pointerType === 'touch', i, x: w.x, y: w.y, k: K, old: L }; renderOverlay();
+}
+function dropRoute(cancel) { const d = rDrag; rDrag = null; if (!d) return; const now = P.routes; P.routes = d.old; if (!cancel && d.moved) setRoutes(now); else renderOverlay(); }
 const snapRoutes = () => ({ t: 'rt', routes: P.routes || [] }); // las rutas no se modifican: cada cambio crea una lista nueva
 function setRoutes(list, key) { const top = undoS[undoS.length - 1]; if (!(key && top && top.t === 'rt' && top.hk === key && !redoS.length)) { undoS.push({ ...snapRoutes(), hk: key }); trimUndo(); redoS.length = 0; updUndo(); } P.routes = list; dirty(); paintRoute(); renderOverlay(); }
 function endRoute(cancel) {
@@ -304,14 +311,17 @@ function endRoute(cancel) {
 }
 function changeRoute(o, key) { const L = P.routes || []; if (!L.some((r) => r.id === routeId)) return; setRoutes(L.map((r) => (r.id === routeId ? { ...r, ...o } : r)), key && key + routeId); }
 function showRoutes(on) { P.routeOff = !on; dirty(); paintRoute(); renderOverlay(); }
-function routeMode() { if (T.tool === 'route') return setTool('brush'); if (P.routeOff) showRoutes(true); if (!routeId) routeId = P.routes?.at(-1)?.id || null; setTool('route'); if (!P.routes?.length) toast('Dibuja la línea por donde va a pasar el movimiento', 2200); }
+function routeMode() { if (T.tool === 'route') return setTool('brush'); if (P.routeOff) showRoutes(true); if (!routeId) routeId = P.routes?.at(-1)?.id || null; setTool('route'); }
 function paintRoute() {
   const on = T.tool === 'route', b = $('tRoute'), B = $('routeBar'); b.classList.toggle('on', on); b.classList.toggle('has', !on && !!P.routes?.length && !P.routeOff); b.setAttribute('aria-pressed', on); B.classList.toggle('hide', !on); if (!on) return;
   const r = (P.routes || []).find((q) => q.id === routeId), eye = `<button data-a="eye" title="${P.routeOff ? 'Mostrar la ruta' : 'Ocultar la ruta'}" aria-label="${P.routeOff ? 'Mostrar la ruta' : 'Ocultar la ruta'}">${ico(P.routeOff ? 'eyeoff' : 'eye')}</button>`;
-  B.innerHTML = (r ? `${eye}<span class="rn"><button data-a="less" aria-label="Menos marcas" ${r.n <= 2 ? 'disabled' : ''}>${ico('minus')}</button><b title="Marcas: un dibujo en cada una">${r.n} dibujos</b><button data-a="more" aria-label="Más marcas">${ico('plus')}</button></span><button data-a="ease" title="Cómo se reparten las marcas">${RT.EASES.find((q) => q[0] === r.ease)[1]}${ico('down')}</button><button data-a="here" title="La primera marca es el dibujo en el que estás">Empezar aquí</button><button data-a="del" class="dangerTxt" title="Borrar esta ruta" aria-label="Borrar esta ruta">${ico('trash')}</button>` : '<span class="rh">Dibuja la ruta sobre el lienzo</span>') + '<button data-a="ok" class="primary">Listo</button>';
+  if (!r || P.routeOff) rEdit = false;
+  if (rEdit) { B.innerHTML = '<span class="rh">Mueve los puntos de la curva</span><button data-a="ok" class="primary">Listo</button>'; B.onclick = (e) => { if (e.target.closest('[data-a=ok]')) setTool('brush'); }; return; }
+  B.innerHTML = (r ? `${eye}<button data-a="edit" title="Mover los puntos de la curva">${ico('node')}Editar</button><span class="rn"><button data-a="less" aria-label="Menos marcas" ${r.n <= 2 ? 'disabled' : ''}>${ico('minus')}</button><b title="Marcas: un dibujo en cada una">${r.n} dibujos</b><button data-a="more" aria-label="Más marcas">${ico('plus')}</button></span><button data-a="ease" title="Cómo se reparten las marcas">${RT.EASES.find((q) => q[0] === r.ease)[1]}${ico('down')}</button><button data-a="here" title="La primera marca es el dibujo en el que estás">Empezar aquí</button><button data-a="del" class="dangerTxt" title="Borrar esta ruta" aria-label="Borrar esta ruta">${ico('trash')}</button>` : '<span class="rh">Dibuja la línea por donde va a pasar</span>') + '<button data-a="ok" class="primary">Listo</button>';
   B.onclick = (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; const q = (P.routes || []).find((k) => k.id === routeId);
-    if (a === 'ok') setTool('brush'); else if (a === 'eye') showRoutes(P.routeOff); else if (a === 'less' || a === 'more') changeRoute({ n: clamp(q.n + (a === 'more' ? 1 : -1), 2, 60) }, 'n');
+    if (a === 'edit') { rEdit = true; if (P.routeOff) P.routeOff = false; paintRoute(); renderOverlay(); }
+    else if (a === 'ok') setTool('brush'); else if (a === 'eye') showRoutes(P.routeOff); else if (a === 'less' || a === 'more') changeRoute({ n: clamp(q.n + (a === 'more' ? 1 : -1), 2, 60) }, 'n');
     else if (a === 'here') { const c = cur(); changeRoute({ from: c ? c.i : 0 }); toast(`La ruta empieza en el dibujo ${(c ? c.i : 0) + 1}`, 1400); }
     else if (a === 'ease') menu(e.target.closest('button'), RT.EASES.map(([k, t]) => ({ icon: q.ease === k ? 'check' : '', label: t, run: () => changeRoute({ ease: k }) })));
     else if (a === 'del') { const L = P.routes.filter((k) => k.id !== routeId); routeId = L.at(-1)?.id || null; setRoutes(L); toast('Ruta borrada (puedes deshacer)'); }
@@ -383,7 +393,7 @@ function onDown(e) {
   if (e.pointerType === 'touch' && touches.length >= 2) {
     if (TOUCH_EV) return; // los dos dedos los maneja el gesto táctil
     if (stroke && stroke.touch) endStroke(true);
-    if (lasso && lasso.touch) lasso = null; if (route && route.touch) route = null;
+    if (lasso && lasso.touch) lasso = null; if (route && route.touch) route = null; if (rDrag && rDrag.touch) dropRoute(true);
     pan = null; startGesture(touches.length); return;
   }
   if (float && !stroke) { if (floatDown(e)) return; }
@@ -394,7 +404,7 @@ function onDown(e) {
     case 'picker': return pickAt(w);
     case 'lasso': lasso = { pts: [w], id: e.pointerId, touch: e.pointerType === 'touch' }; return;
     case 'lassofill': lasso = { pts: [w], id: e.pointerId, touch: e.pointerType === 'touch', fill: true }; return;
-    case 'route': route = { pts: [w], id: e.pointerId, touch: e.pointerType === 'touch' }; return;
+    case 'route': if (rEdit) return grabRoute(e, w); route = { pts: [w], id: e.pointerId, touch: e.pointerType === 'touch' }; return;
     case 'text': return textAt(w);
     case 'transform': return startTransform();
     default: return startStroke(e, w);
@@ -413,6 +423,7 @@ function onMove(e) {
   if (gest) return moveGesture();
   if (float && float.drag && float.drag.id === e.pointerId) return floatMove(e);
   if (lasso && lasso.id === e.pointerId) { const w = toWorld(e.clientX, e.clientY); const l = lasso.pts[lasso.pts.length - 1]; if (Math.hypot(w.x - l.x, w.y - l.y) * view.s > 3) { lasso.pts.push(w); renderOverlay(); } return; }
+  if (rDrag && rDrag.id === e.pointerId) { const w = toWorld(e.clientX, e.clientY), d = rDrag; const k = d.k.map((q, j) => (j === d.i ? [Math.round((q[0] + w.x - d.x) * 10) / 10, Math.round((q[1] + w.y - d.y) * 10) / 10] : q)); P.routes = d.old.map((r) => (r.id === routeId ? { ...r, k, pts: RT.spline(k) } : r)); d.moved = true; renderOverlay(); return; }
   if (route && route.id === e.pointerId) { for (const q of e.getCoalescedEvents?.() || [e]) { const w = toWorld(q.clientX, q.clientY), l = route.pts[route.pts.length - 1]; if (Math.hypot(w.x - l.x, w.y - l.y) * view.s > 2) route.pts.push(w); } renderOverlay(); return; }
   if (stroke && stroke.id === e.pointerId) moveStroke(e);
 }
@@ -426,6 +437,7 @@ function onUp(e) {
   }
   if (float && float.drag && float.drag.id === e.pointerId) { float.drag = null; return; }
   if (lasso && lasso.id === e.pointerId) { finishLasso(); return; }
+  if (rDrag && rDrag.id === e.pointerId) { dropRoute(e.type === 'pointercancel'); return; }
   if (route && route.id === e.pointerId) { endRoute(e.type === 'pointercancel'); return; }
   if (stroke && stroke.id === e.pointerId) endStroke(e.type === 'pointercancel');
 }
@@ -438,7 +450,7 @@ function tStart(e) {
   if (e.touches.length < 2) return;
   e.preventDefault();
   if (stroke && stroke.touch) endStroke(true);
-  if (lasso && lasso.touch) { lasso = null; renderOverlay(); } if (route && route.touch) { route = null; renderOverlay(); }
+  if (lasso && lasso.touch) { lasso = null; renderOverlay(); } if (route && route.touch) { route = null; renderOverlay(); } if (rDrag && rDrag.touch) dropRoute(true);
   if (pan) pan = null;
   for (const [id, p] of [...pts]) if (p.t === 'touch') pts.delete(id);
   const i = touchInfo(e); const r = vp().getBoundingClientRect();
@@ -964,7 +976,7 @@ function nameTip(b, n) {
 }
 export function setTool(t) {
   if (t !== 'transform' && t !== 'lasso' && t !== 'text') commitFloat();
-  const wasR = T.tool === 'route'; T.tool = t; saveT(); syncTools(); if (wasR !== (t === 'route')) renderOverlay(); if (t === 'fill') warmFill(1);
+  const wasR = T.tool === 'route'; if (t !== 'route') rEdit = false; T.tool = t; saveT(); syncTools(); if (wasR !== (t === 'route')) renderOverlay(); if (t === 'fill') warmFill(1);
   if (t === 'transform') startTransform();
   vp().style.cursor = t === 'pan' ? 'grab' : t === 'zoom' ? 'zoom-in' : t === 'picker' ? 'copy' : 'crosshair';
 }
