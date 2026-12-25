@@ -1,0 +1,9 @@
+/* Pantalla de carga (la escena se dibuja en js/splash.js) y piezas del logo */
+@font-face{font-family:Outfit;src:url(../vendor/outfit.woff2) format('woff2');font-weight:100 900;font-display:swap}
+.plogo{display:block;overflow:visible}
+.plogo .pl-bg,.plogo .pl-sq,.plogo .pl-star{transform-box:fill-box;transform-origin:center}
+.splash{position:fixed;inset:0;z-index:400;background:#FBFAF6;overflow:hidden}
+.sp-v{object-fit:cover}
+.sp-hint,.sp-ver{position:absolute;bottom:22px;font:400 14px Outfit,system-ui,sans-serif;color:#2a2438;opacity:0;transition:opacity .4s}
+.sp-hint{left:0;right:0;text-align:center}.sp-hint.on{opacity:.55}.sp-ver{left:24px;font-size:13px}.sp-ver.on{opacity:.45}
+.sp-c{position:absolute;inset:0;width:100%;height:100%;display:block}
