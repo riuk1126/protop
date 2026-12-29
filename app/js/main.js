@@ -65,6 +65,7 @@ async function submitLogin(e) {
   const go = $('lgGo'); go.disabled = true; go.textContent = 'Entrando…';
   try {
     user = await auth.login(email, pass, $('lgRemember').checked);
+    auth.reportUse(VERSION);
     $('lgPass').value = '';
     const f = document.querySelector('.lg-form form');
     await f.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-16px)' }], { duration: 260, fill: 'forwards' }).finished;
@@ -79,6 +80,7 @@ function forgot() {
 // Con internet, confirma que la cuenta sigue activa; si se cerró (contraseña cambiada o cuenta suspendida), pide entrar
 async function verifyAccount() {
   const r = await auth.verify();
+  if (r === 'ok') auth.reportUse(VERSION);
   if (r === 'closed') { if (!$('editor').classList.contains('hide')) await closeEditor(); user = null; showLogin('Tu sesión se cerró. Vuelve a entrar con tu cuenta RAIKI.'); }
 }
 

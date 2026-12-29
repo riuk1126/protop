@@ -108,6 +108,24 @@ export async function verify() {
   }
 }
 
+// Avisa al panel RAIKI que esta cuenta usa Protop en este equipo (solo modelo y versión). Sin internet no pasa nada.
+const K_DEV = 'protop-equipo';
+function deviceInfo() {
+  const ua = navigator.userAgent, m = ua.match(/Android [\d.]+;\s*([^;)]+)/), web = /Electron/.test(ua) ? '' : ' (navegador)';
+  if (/Android/.test(ua)) return ['android', m && !/^(K|wv)$/.test(m[1].trim()) ? 'Android · ' + m[1].replace(/Build.*/, '').trim() : 'Android'];
+  if (/iPad|iPhone/.test(ua)) return ['ios', 'iPad / iPhone'];
+  const so = /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
+  return so ? [so.toLowerCase(), so + web] : ['web', 'Navegador'];
+}
+export async function reportUse(version) {
+  try {
+    const t = await token(); if (!t) return;
+    let d = get(K_DEV); if (!d) { d = 'protop-' + hex(crypto.getRandomValues(new Uint8Array(12))); set(K_DEV, d); }
+    const [p, n] = deviceInfo();
+    await call('/rest/v1/rpc/registrar_app', { body: { p_app: 'protop', p_device: d, p_plataforma: p, p_version: version, p_nombre: n }, token: t });
+  } catch (e) {}
+}
+
 export async function changePassword(email, newPass) {
   if ((newPass || '').length < MIN_CLAVE) { const e = new Error('Password should be longer'); e.code = 'weak_password'; throw e; }
   const t = await token(); if (!t) throw new Error('Necesitas internet y volver a entrar para cambiar la contraseña');
