@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Protop</title>
+<meta name="theme-color" content="#161616">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="css/splash.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="splash" id="splash"></div>
+
+<!-- ===== ENTRADA ===== -->
+<section id="login" class="screen hide">
+  <div class="lg-form">
+    <form id="lgForm" autocomplete="on" novalidate>
+      <div class="lg-brand"><span class="lg-logo" id="lgLogo"></span>Protop</div>
+      <h1 id="lgTitle">Entra a tu mesa de animación</h1>
+      <p class="mute" id="lgSub">Con tu cuenta RAIKI, la misma de ArkiPro y Kivo.</p>
+      <div id="lgRecent" class="lg-recent"></div>
+      <label class="fld">Correo<input id="lgEmail" type="email" inputmode="email" autocomplete="username" placeholder="tu@arquizo.com" required></label>
+      <label class="fld">Contraseña<input id="lgPass" type="password" autocomplete="current-password" required></label>
+      <label class="chk"><input type="checkbox" id="lgRemember" checked> Mantener la sesión abierta</label>
+      <p class="err" id="lgErr" role="alert"></p>
+      <button class="primary big" id="lgGo" type="submit">Entrar</button>
+      <button type="button" class="link" id="lgForgot">Olvidé mi contraseña</button>
+      <p class="mute small">Sin internet, Protop abre igual con tu última sesión.</p>
+    </form>
+  </div>
+  <div class="lg-art" id="lgArt" aria-hidden="true"></div>
+</section>
+
+<!-- ===== INICIO ===== -->
+<section id="home" class="screen hide">
+  <header class="htop">
+    <div class="brand" id="hBrand"></div>
+    <nav class="htabs hbox" aria-label="Secciones"><button data-hv="open">Abrir documentos</button><button data-hv="learn">Aprender</button></nav>
+    <div class="hact hbox"><button id="hOpenFile"></button><button id="hPhotos"></button><button id="hNew" class="plus"></button></div>
+  </header>
+  <main class="hmain" id="hMain">
+    <div class="hv" id="hvOpen"><input id="hSearch" class="hide" type="search" placeholder="Buscar" aria-label="Buscar proyectos"><div class="fhead hide" id="fHead"></div><div class="fgrid" id="fGrid"></div><div class="pgrid" id="pgrid"></div></div>
+    <div class="hv hide" id="hvLearn"><div class="lgrid" id="lGrid"></div><div class="lhelp" id="lHelp"></div></div>
+  </main>
+  <div class="hbl hbox"><button id="hSettings" title="Ajustes y cuenta" aria-label="Ajustes y cuenta"></button><button id="hInfo" title="Privacidad y términos" aria-label="Privacidad y términos"></button></div>
+  <div class="hbr"><button class="upd hide" id="hUpd"></button><button class="sync" id="hSync"></button></div>
+</section>
+
+<!-- ===== EDITOR: una sola pantalla para tablet y computadora ===== -->
+<section id="editor" class="screen hide">
+  <nav class="rail isl" id="railbox" aria-label="Herramientas">
+    <button id="eHome" title="Volver a tus documentos" aria-label="Volver a tus documentos"></button><hr>
+    <div id="rail"></div><hr>
+    <button id="tUndo" title="Deshacer (Ctrl+Z)" aria-label="Deshacer"></button>
+    <button id="tRedo" title="Rehacer (Ctrl+Y)" aria-label="Rehacer"></button><button class="ib" id="tRoute" title="Ruta del movimiento" aria-label="Ruta del movimiento" aria-pressed="false"></button>
+  </nav>
+  <header class="ed-top isl" id="topbar">
+    <div class="et-c" id="stageBar"></div>
+    <button class="ib" id="tOnion" title="Papel cebolla: ver los dibujos de antes y después (O)" aria-label="Papel cebolla"></button>
+    <button class="ib" id="tShapes" title="Formas perfectas: mantén quieto al final del trazo" aria-label="Formas perfectas"></button>
+    <button class="ib" id="tReg" title="Guías: tercios, cuadrícula, zona segura" aria-label="Guías"></button>
+    <button id="ePro" title="Mostrar u ocultar las herramientas avanzadas">Pro</button>
+    <button class="ib" id="eMenu" title="Proyecto, importar, ver, ajustes y ayuda" aria-label="Menú"></button>
+    <div class="pinfo"><input id="eName" aria-label="Nombre del proyecto"><small id="eMeta"></small></div>
+    <button class="upd hide" id="eUpd"></button>
+  </header>
+  <div class="ed-tools isl" id="toolbar">
+    <button id="tStraight" class="ib" title="Líneas rectas (mantén Shift)" aria-label="Líneas rectas"></button>
+    <button id="tPen" class="ib" title="Solo lápiz: los dedos mueven y hacen zoom" aria-label="Solo lápiz"></button><hr>
+    <button class="ib" id="tZOut" title="Alejar" aria-label="Alejar"></button>
+    <button id="tFit" title="Ajustar a la pantalla"></button>
+    <button class="ib" id="tZIn" title="Acercar" aria-label="Acercar"></button><hr>
+    <button class="ib" id="tRot" title="Girar el lienzo" aria-label="Girar el lienzo"></button>
+    <select id="tRotSel" aria-label="Ángulo"></select>
+    <button class="ib" id="tMirror" title="Espejo (ver al revés)" aria-label="Espejo"></button><hr>
+    <button class="ib" id="tPaper" title="Papel" aria-label="Papel"></button>
+    <button class="ib" id="tFocus" title="Solo el lienzo (F)" aria-label="Solo el lienzo"></button>
+  </div>
+  <aside class="pcb isl" id="pcbox" aria-label="Color y pincel">
+    <div id="pcb"></div><hr>
+    <button id="eExport" title="Exportar (Ctrl+E)" aria-label="Exportar"></button>
+    <button class="sync" id="eSync"></button>
+  </aside>
+  <div class="ed-mid">
+    <div id="vp">
+      <div id="stage">
+        <canvas id="cPaper"></canvas>
+        <canvas id="cOnion"></canvas>
+        <canvas id="cBelow"></canvas>
+        <div id="celHost"></div>
+        <canvas id="cStroke"></canvas>
+        <canvas id="cAbove"></canvas>
+        <canvas id="cPlay" class="hide"></canvas>
+      </div>
+      <canvas id="cOver"></canvas>
+      <div id="brushCursor"></div>
+      <button class="vp-tag" id="vpTag" title="Ajustar a la pantalla"></button>
+      <div class="shape-tag hide" id="shapeTag"></div>
+      <div class="floatbar hide" id="floatBar"></div><div class="floatbar rbar hide" id="routeBar" role="toolbar" aria-label="Ruta del movimiento"></div><div class="floatbar rbar hide" id="keepBar" role="toolbar" aria-label="Lo que se mantiene"></div>
+      <button class="cine-x hide" id="cineX"></button>
+    </div>
+  </div>
+
+  <footer class="ed-bottom isl" id="bottom">
+    <input type="range" id="flipSlider" min="0" max="0" value="0" aria-label="Pasar dibujos" title="Pasar dibujos">
+    <div class="trans2">
+      <div class="seg views"><button class="on" data-view="cards">Dibujos</button><button data-view="timeline">Línea de tiempo</button><button data-view="xsheet">X-Sheet</button></div>
+      <button class="ib" id="pFirst" title="Al inicio" aria-label="Al inicio"></button>
+      <button id="pIn" title="La reproducción empieza en este fotograma">Inicio aquí</button><button id="pOut" title="La reproducción termina en este fotograma">Final aquí</button>
+      <button id="pFlip" title="Reproducir solo los dibujos cercanos"></button>
+      <label class="chk"><input type="checkbox" id="pWrap"> Del último al primero</label>
+      <div class="sp"></div>
+      <select id="pQuality" aria-label="Calidad de reproducción" title="Calidad de reproducción"><option value="1">Calidad completa</option><option value="720" selected>Calidad automática</option><option value="480">Calidad rápida</option></select>
+      <button id="pExpand" title="Panel más alto"></button>
+    </div>
+    <div class="film">
+      <div class="fl">
+        <div class="transport"><button class="ib" id="pPrev" title="Dibujo anterior (,)" aria-label="Dibujo anterior"></button><button class="play" id="pPlay" title="Reproducir (P)" aria-label="Reproducir"></button><button class="ib" id="pNext" title="Dibujo siguiente (.)" aria-label="Dibujo siguiente"></button></div>
+        <div class="fcount"><b id="fDraw">1 / 1</b><span id="fTime"></span></div>
+      </div>
+      <div class="celbar" id="celBar"></div>
+      <div class="panelbody" id="panelBody"></div>
+      <div class="ppick" id="pPick"><b id="pkN"></b><button id="pkAll" title="Elegir todos los dibujos">Todos</button><span class="pkt" id="pkT" role="group" aria-label="Tiempo de los elegidos"><button id="pkM" aria-label="Menos tiempo"></button><b id="pkH"></b><button id="pkP" aria-label="Más tiempo"></button></span><button id="pkL"></button><button id="pkR"></button><button id="pkCopy"></button><button id="pkLab"></button><button class="dangerTxt" id="pkDel"></button><button class="accent" id="pkOk">Listo</button></div>
+      <div class="fr">
+        <select id="pFps" title="Velocidad: fotogramas por segundo" aria-label="Velocidad"></select><button class="ib" id="pLoop" title="Repetir" aria-label="Repetir"></button>
+        <button class="ib" id="pCine" title="Ver en pantalla completa" aria-label="Ver en pantalla completa"></button><button class="ib" id="pHide" title="Ocultar o mostrar los dibujos" aria-label="Ocultar o mostrar los dibujos"></button>
+      </div>
+    </div>
+  </footer>
+</section>
+
+<input type="file" id="fImgs" accept="image/*" multiple hidden>
+<input type="file" id="fImg1" accept="image/*" hidden>
+<input type="file" id="fPhotos" accept="image/*" multiple hidden>
+<input type="file" id="fBrush" multiple hidden>
+<input type="file" id="fVideo" accept="video/*" hidden>
+<input type="file" id="fProj" accept=".protop,.zip,application/zip,image/*" hidden>
+<div id="toast"></div>
+<script src="vendor/jszip.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

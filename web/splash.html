@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Protop</title>
+<link rel="stylesheet" href="css/splash.css">
+<style>html,body{margin:0;height:100%;background:#FBFAF6;overflow:hidden;-webkit-user-select:none;user-select:none}</style></head>
+<body><div class="splash" id="sp"></div>
+<script type="module">
+import { mountIntro, introShort } from './js/intro.js';
+import { VERSION } from './js/version.js';
+// la ventana de carga ocupa toda la pantalla
+try { window.moveTo(screen.availLeft || 0, screen.availTop || 0); window.resizeTo(screen.availWidth, screen.availHeight); } catch (e) {}
+// el programa abre detrás y sigue este mismo reloj (js/main.js)
+const link = { began: Date.now(), short: introShort() }, tell = () => { try { localStorage.setItem('protop-splash', JSON.stringify(link)); } catch (e) {} };
+const scene = mountIntro(document.getElementById('sp'), VERSION, { short: link.short, onstart: (b) => { link.began = b; tell(); } }); tell();
+document.onpointerdown = () => { scene.skip(); link.skip = 1; tell(); };
+</script></body></html>
